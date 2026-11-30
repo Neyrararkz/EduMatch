@@ -6,7 +6,9 @@
   "scripts": {
     "dev": "tsx watch src/index.ts",
     "build": "tsc",
-    "start": "node dist/index.js"
+    "start": "node dist/index.js",
+    "test": "tsx --test src/teamBuilder/*.test.ts",
+    "demo:team": "tsx src/teamBuilder/demo.ts"
   },
   "keywords": [],
   "author": "",
