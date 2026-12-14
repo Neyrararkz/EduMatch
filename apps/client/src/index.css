@@ -1190,3 +1190,20 @@ form > div {
     grid-template-columns: 1fr;
   }
 }
+
+/* Ссылка, которая выглядит и ведёт себя как кнопка (действие, а не переход по тексту) */
+.button-link {
+  display: inline-block;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  border-radius: var(--radius-sm);
+  padding: 10px 14px;
+  text-decoration: none;
+  transition: 0.15s ease;
+}
+
+.button-link:hover {
+  background: var(--hover);
+  border-color: #4c5560;
+}
