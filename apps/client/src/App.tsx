@@ -12,6 +12,7 @@ import { UsersPage } from "./pages/UsersPage";
 import { UserProfilePage } from "./pages/UserProfilePage";
 import { ApplicationsPage } from "./pages/ApplicationsPage";
 import { CuratorPage } from "./pages/CuratorPage";
+import { ProjectTeamPage } from "./pages/ProjectTeamPage";
 
 function ProtectedLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -46,6 +47,15 @@ function AppRoutes() {
         element={
           <ProtectedLayout>
             <ProjectsPage />
+          </ProtectedLayout>
+        }
+      />
+
+      <Route
+        path="/projects/:id/team"
+        element={
+          <ProtectedLayout>
+            <ProjectTeamPage />
           </ProtectedLayout>
         }
       />
