@@ -15,6 +15,7 @@ export type UpdateProfileInput = {
   about?: string;
   university?: string;
   course?: number;
+  hoursPerWeek?: number;
 };
 
 export function getUsers(token: string) {

@@ -84,6 +84,7 @@ export function UserProfilePage() {
   const [about, setAbout] = useState("");
   const [university, setUniversity] = useState("");
   const [course, setCourse] = useState("");
+  const [hoursPerWeek, setHoursPerWeek] = useState("");
 
   useEffect(() => {
     async function loadProfile() {
@@ -115,6 +116,9 @@ export function UserProfilePage() {
         setAbout(profileResponse.user.about ?? "");
         setUniversity(profileResponse.user.university ?? "");
         setCourse(profileResponse.user.course ? String(profileResponse.user.course) : "");
+        setHoursPerWeek(
+          profileResponse.user.hours_per_week !== null ? String(profileResponse.user.hours_per_week) : ""
+        );
       } catch (error) {
         setError(error instanceof Error ? error.message : "Не удалось загрузить профиль");
       } finally {
@@ -204,6 +208,7 @@ export function UserProfilePage() {
     if (about) input.about = about;
     if (university) input.university = university;
     if (course) input.course = Number(course);
+    if (hoursPerWeek) input.hoursPerWeek = Number(hoursPerWeek);
 
     try {
       const response = await updateMe(input, accessToken);
@@ -389,6 +394,12 @@ export function UserProfilePage() {
               <div className="profile-facts">
                 <p>Учебное заведение: {profileUser.university ?? "Не указано"}</p>
                 <p>Курс: {profileUser.course ?? "Не указан"}</p>
+                <p>
+                  Готов уделять:{" "}
+                  {profileUser.hours_per_week !== null
+                    ? `${profileUser.hours_per_week} ч/нед`
+                    : "Не указано"}
+                </p>
               </div>
 
               <div>
@@ -443,6 +454,17 @@ export function UserProfilePage() {
                   min="1"
                   value={course}
                   onChange={(event) => setCourse(event.target.value)}
+                />
+              </div>
+
+              <div>
+                <label>Часов в неделю на проекты</label>
+                <input
+                  type="number"
+                  min="0"
+                  max="60"
+                  value={hoursPerWeek}
+                  onChange={(event) => setHoursPerWeek(event.target.value)}
                 />
               </div>
 

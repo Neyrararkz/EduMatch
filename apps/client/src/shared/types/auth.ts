@@ -15,6 +15,7 @@ export type User = {
   about: string | null;
   university: string | null;
   course: number | null;
+  hours_per_week: number | null;
   rating: string | null;
   created_at: string;
   updated_at: string;

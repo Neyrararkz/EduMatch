@@ -29,6 +29,7 @@ export const updateMeSchema = z.object({
       about: z.string().max(1000).optional(),
       university: z.string().max(255).optional(),
       course: z.coerce.number().int().positive().max(10).optional(),
+      hoursPerWeek: z.coerce.number().int().min(0).max(60).optional(),
     })
     .strict()
     .refine((data) => Object.keys(data).length > 0, {

@@ -4,6 +4,7 @@ import {
   findPublicUserById,
   updatePublicUserById,
   updateUserRole,
+  upsertUserAvailability,
   type PublicUser,
 } from "../repositories/users.repository.js";
 import { AppError } from "../utils/app-error.js";
@@ -28,6 +29,12 @@ export async function updateCurrentUser(
   userId: string,
   input: UpdateMeBody
 ): Promise<PublicUser> {
+  // Часы храним в отдельной таблице user_availability (её читает подбор команды).
+  // Пишем до UPDATE users, чтобы RETURNING вернул уже новое значение.
+  if (input.hoursPerWeek !== undefined) {
+    await upsertUserAvailability(userId, input.hoursPerWeek);
+  }
+
   const updatedUser = await updatePublicUserById(userId, {
     fullName: input.fullName,
     avatarUrl: input.avatarUrl,

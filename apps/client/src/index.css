@@ -1161,3 +1161,32 @@ form > div {
     width: 100%;
   }
 }
+/* Страница команды проекта */
+.team-role-form {
+  display: grid;
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.team-requirement-row {
+  display: grid;
+  grid-template-columns: 2fr 1.5fr 1.5fr auto;
+  gap: 8px;
+}
+
+.team-candidate {
+  padding: 10px 0;
+  border-top: 1px solid var(--border-soft);
+}
+
+.team-candidate ul {
+  margin: 6px 0 0;
+  padding-left: 20px;
+  color: var(--text-muted);
+}
+
+@media (max-width: 640px) {
+  .team-requirement-row {
+    grid-template-columns: 1fr;
+  }
+}

@@ -9,7 +9,7 @@ import {
 } from "../repositories/projects.repository.js";
 import { findPublicUserById } from "../repositories/users.repository.js";
 import { AppError } from "../utils/app-error.js";
-import { canDeleteProject } from "../utils/roles.js";
+import { canManageProject } from "../utils/roles.js";
 import {
   type CreateProjectBody,
   type UpdateProjectBody,
@@ -74,16 +74,27 @@ export async function updateProjectForUser(
   return updatedProject;
 }
 
+// Общая проверка для всех действий «только создатель проекта или куратор»:
+// 404, если проекта нет, 403, если нет прав.
+export async function assertCanManageProject(
+  projectId: string,
+  userId: string
+): Promise<ProjectDetails> {
+  const project = await getProject(projectId);
+  const user = await findPublicUserById(userId);
+
+  if (!user || !canManageProject(user, project)) {
+    throw new AppError(403, "Only project creator or curator can do this");
+  }
+
+  return project;
+}
+
 export async function deleteProjectForUser(
   projectId: string,
   userId: string
 ): Promise<void> {
-  const project = await getProject(projectId);
-  const user = await findPublicUserById(userId);
-
-  if (!user || !canDeleteProject(user, project)) {
-    throw new AppError(403, "Only project creator or curator can delete this project");
-  }
+  await assertCanManageProject(projectId, userId);
 
   const deleted = await deleteProjectById(projectId);
 

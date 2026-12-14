@@ -272,6 +272,10 @@ export function ProjectDetailsModal({
         {error && <p className="form-error">{error}</p>}
 
         <div className="modal-actions">
+          <Link to={`/projects/${currentProject.id}/team`}>
+            {isCreator || user?.role === "curator" ? "Роли и подбор команды" : "Роли в команде"}
+          </Link>
+
           {isCreator && (
             <>
               <button type="button" onClick={() => setIsEditing(true)}>
