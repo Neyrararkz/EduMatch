@@ -1,5 +1,6 @@
 {
   "installCommand": "npx -y pnpm@11.5.2 install --frozen-lockfile",
+  "buildCommand": "npx -y pnpm@11.5.2 run build",
   "rewrites": [
     {
       "source": "/(.*)",
