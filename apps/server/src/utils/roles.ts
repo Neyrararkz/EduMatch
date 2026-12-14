@@ -9,8 +9,8 @@ export function canCreateProject(role: UserRole): boolean {
   return role === "author" || role === "curator";
 }
 
-// Удалить проект может его создатель или куратор (модерация).
-export function canDeleteProject(
+// Управлять проектом (удалять, задавать роли, смотреть подбор) может его создатель или куратор.
+export function canManageProject(
   user: { id: string; role: UserRole },
   project: { creator_id: string }
 ): boolean {

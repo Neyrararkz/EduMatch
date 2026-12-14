@@ -30,7 +30,7 @@ export async function loadRoles(projectId: string): Promise<Role[]> {
   }));
 }
 
-/** Все студенты, кроме автора проекта и тех, кто уже в этом проекте. */
+/** Все пользователи, кроме куратора, автора проекта и тех, кто уже в этом проекте. */
 export async function loadCandidates(projectId: string): Promise<Candidate[]> {
   const { rows } = await db.query(
     `SELECT u.id, u.full_name,
@@ -48,7 +48,8 @@ export async function loadCandidates(projectId: string): Promise<Candidate[]> {
             ) AS skills
      FROM users u
      LEFT JOIN user_availability a ON a.user_id = u.id
-     WHERE u.id <> (SELECT creator_id FROM projects WHERE id = $1)
+     WHERE u.role <> 'curator'
+       AND u.id <> (SELECT creator_id FROM projects WHERE id = $1)
        AND NOT EXISTS (
          SELECT 1 FROM project_members pm WHERE pm.project_id = $1 AND pm.user_id = u.id
        )`,

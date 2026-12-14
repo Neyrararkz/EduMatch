@@ -19,6 +19,16 @@ import {
 import { createProjectApplicationController } from "../controllers/applications.controller.js";
 import { createApplicationSchema } from "../validators/application.validator.js";
 import { getProjectMessagesController } from "../controllers/chat.controller.js";
+import {
+  createProjectRoleController,
+  deleteProjectRoleController,
+  getProjectMatchingController,
+  getProjectRolesController,
+} from "../controllers/teamMatching.controller.js";
+import {
+  createProjectRoleSchema,
+  projectRoleParamsSchema,
+} from "../validators/projectRole.validator.js";
 
 export const projectsRouter: express.Router = express.Router();
 
@@ -32,6 +42,20 @@ projectsRouter.post(
 );
 projectsRouter.get("/", getProjectsController);
 projectsRouter.get("/my", getMyProjectsController);
+
+// Роли проекта и подбор команды (права «создатель или куратор» проверяет сервис)
+projectsRouter.get("/:id/roles", validate(projectIdParamsSchema), getProjectRolesController);
+projectsRouter.post("/:id/roles", validate(createProjectRoleSchema), createProjectRoleController);
+projectsRouter.delete(
+  "/:id/roles/:roleId",
+  validate(projectRoleParamsSchema),
+  deleteProjectRoleController
+);
+projectsRouter.get(
+  "/:id/matching",
+  validate(projectIdParamsSchema),
+  getProjectMatchingController
+);
 
 projectsRouter.post(
   "/:id/applications",
