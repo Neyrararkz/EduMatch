@@ -15,6 +15,7 @@ import { skillsRouter } from "./routes/skills.router.js";
 import { applicationsRouter } from "./routes/applications.router.js";
 import { notificationsRouter } from "./routes/notifications.router.js";
 import { invitesRouter } from "./routes/invites.router.js";
+import { telegramRouter } from "./routes/telegram.router.js";
 
 const notFoundHandler: RequestHandler = (_req, res) => {
   res.status(404).json({
@@ -59,6 +60,7 @@ export const createApp = (): Express => {
   app.use("/api/applications", applicationsRouter);
   app.use("/api/notifications", notificationsRouter);
   app.use("/api/invites", invitesRouter);
+  app.use("/api/telegram", telegramRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

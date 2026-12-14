@@ -6,6 +6,8 @@ export type InviteRecord = {
   role_title: string;
   project_id: string;
   project_title: string;
+  project_creator_id: string;
+  project_creator_name: string;
   user_id: string;
   user_full_name: string;
   status: "pending" | "accepted" | "rejected" | "cancelled";
@@ -20,6 +22,8 @@ const inviteSelect = `
     r.title AS role_title,
     p.id AS project_id,
     p.title AS project_title,
+    p.creator_id AS project_creator_id,
+    c.full_name AS project_creator_name,
     i.user_id,
     u.full_name AS user_full_name,
     i.status,
@@ -28,6 +32,7 @@ const inviteSelect = `
   JOIN project_roles r ON r.id = i.role_id
   JOIN projects p ON p.id = r.project_id
   JOIN users u ON u.id = i.user_id
+  JOIN users c ON c.id = p.creator_id
 `;
 
 export async function findRoleInProject(
