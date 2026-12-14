@@ -5,6 +5,7 @@ import { env } from "./config/env.js";
 import { checkDatabaseConnection } from "./config/database.js";
 import { connectRedis } from "./config/redis.js";
 import { createChatWebSocketServer } from "./websocket/chat.websocket.js";
+import { setupTelegramBot } from "./services/telegramBot.service.js";
 
 async function bootstrap() {
   try {
@@ -21,6 +22,11 @@ async function bootstrap() {
       console.log(`[server] Listening on http://localhost:${env.PORT}`);
       console.log(`[server] Health check: http://localhost:${env.PORT}/api/health`);
       console.log(`[server] WebSocket chat: ws://localhost:${env.PORT}/ws`);
+
+      // Ошибка настройки бота не должна ронять сайт — только пишем в лог.
+      setupTelegramBot().catch((error: unknown) => {
+        console.error("[telegram] setup failed:", error);
+      });
     });
   } catch (error) {
     console.error("[server] Failed to start application");

@@ -11,6 +11,7 @@ import {
 import { findPublicUserById } from "../repositories/users.repository.js";
 import { AppError } from "../utils/app-error.js";
 import { assertCanManageProject } from "./projects.service.js";
+import { notifyAboutInvite, notifyAuthorAboutResponse } from "./telegramNotify.service.js";
 
 // Код ошибки PostgreSQL «нарушение уникальности» (роль уже кем-то занята).
 const PG_UNIQUE_VIOLATION = "23505";
@@ -49,7 +50,12 @@ export async function inviteToRole(
     throw new AppError(409, "Приглашение уже отправлено");
   }
 
-  return (await findInviteById(inviteId))!;
+  const invite = (await findInviteById(inviteId))!;
+
+  // Приглашение уходит в Telegram с кнопками; результат записывается в журнал уведомлений.
+  await notifyAboutInvite(invite);
+
+  return invite;
 }
 
 export async function getProjectInvites(
@@ -97,6 +103,9 @@ export async function respondToInvite(
       throw error;
     }
   }
+
+  // Автор проекта узнаёт об ответе — неважно, ответили на сайте или в боте.
+  await notifyAuthorAboutResponse(invite, action === "accept");
 
   return (await findInviteById(invite.id))!;
 }

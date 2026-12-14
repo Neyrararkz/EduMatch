@@ -43,4 +43,11 @@ export const env = {
   JWT_REFRESH_EXPIRES_IN: optional("JWT_REFRESH_EXPIRES_IN", "7d"),
 
   CLIENT_URL: optional("CLIENT_URL", "http://localhost:5173"),
+
+  // Telegram-бот. Без токена бот просто выключен, остальной сервер работает.
+  TELEGRAM_BOT_TOKEN: optional("TELEGRAM_BOT_TOKEN", ""),
+  // Секрет, который Telegram присылает в заголовке webhook-запроса (защита от подделки).
+  TELEGRAM_WEBHOOK_SECRET: optional("TELEGRAM_WEBHOOK_SECRET", ""),
+  // Публичный адрес сервера для webhook. На Render переменная RENDER_EXTERNAL_URL есть всегда.
+  PUBLIC_SERVER_URL: optional("PUBLIC_SERVER_URL", process.env.RENDER_EXTERNAL_URL ?? ""),
 } as const;

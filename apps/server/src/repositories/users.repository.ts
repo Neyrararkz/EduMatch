@@ -13,6 +13,8 @@ export type UserRecord = {
   course: number | null;
   rating: string | null;
   hours_per_week: number | null;
+  telegram_linked: boolean;
+  telegram_notifications: boolean;
   created_at: Date;
   updated_at: Date;
 };
@@ -47,6 +49,8 @@ const publicUserFields = `
   course,
   rating,
   (SELECT hours_per_week FROM user_availability a WHERE a.user_id = users.id) AS hours_per_week,
+  (telegram_chat_id IS NOT NULL) AS telegram_linked,
+  telegram_notifications,
   created_at,
   updated_at
 `;
