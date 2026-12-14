@@ -3,9 +3,11 @@ import {
   findAllPublicUsers,
   findPublicUserById,
   updatePublicUserById,
+  updateUserRole,
   type PublicUser,
 } from "../repositories/users.repository.js";
 import { AppError } from "../utils/app-error.js";
+import { canChangeRole, type UserRole } from "../utils/roles.js";
 import { type UpdateMeBody } from "../validators/user.validator.js";
 
 export async function getUsers(): Promise<PublicUser[]> {
@@ -33,6 +35,24 @@ export async function updateCurrentUser(
     university: input.university,
     course: input.course,
   });
+
+  if (!updatedUser) {
+    throw new AppError(404, "User not found");
+  }
+
+  return updatedUser;
+}
+
+export async function changeUserRole(
+  curatorId: string,
+  targetUserId: string,
+  role: UserRole
+): Promise<PublicUser> {
+  if (!canChangeRole(curatorId, targetUserId)) {
+    throw new AppError(400, "You cannot change your own role");
+  }
+
+  const updatedUser = await updateUserRole(targetUserId, role);
 
   if (!updatedUser) {
     throw new AppError(404, "User not found");

@@ -86,6 +86,7 @@ export async function registerUser(
     fullName: input.fullName,
     email: input.email,
     passwordHash,
+    role: input.role,
     university: input.university,
     course: input.course,
   });

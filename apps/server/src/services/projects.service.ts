@@ -7,7 +7,9 @@ import {
   updateProjectById,
   type ProjectDetails,
 } from "../repositories/projects.repository.js";
+import { findPublicUserById } from "../repositories/users.repository.js";
 import { AppError } from "../utils/app-error.js";
+import { canDeleteProject } from "../utils/roles.js";
 import {
   type CreateProjectBody,
   type UpdateProjectBody,
@@ -77,9 +79,10 @@ export async function deleteProjectForUser(
   userId: string
 ): Promise<void> {
   const project = await getProject(projectId);
+  const user = await findPublicUserById(userId);
 
-  if (project.creator_id !== userId) {
-    throw new AppError(403, "Only project creator can delete this project");
+  if (!user || !canDeleteProject(user, project)) {
+    throw new AppError(403, "Only project creator or curator can delete this project");
   }
 
   const deleted = await deleteProjectById(projectId);

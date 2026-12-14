@@ -260,9 +260,11 @@ export function ProjectsPage() {
     <section>
       <h1>Проекты</h1>
 
-      <button type="button" onClick={() => setIsCreateOpen(true)}>
-        + Создать проект
-      </button>
+      {(user?.role === "author" || user?.role === "curator") && (
+        <button type="button" onClick={() => setIsCreateOpen(true)}>
+          + Создать проект
+        </button>
+      )}
 
       <div>
         <input

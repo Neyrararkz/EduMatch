@@ -10,6 +10,7 @@ export function RegisterPage() {
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [role, setRole] = useState<"student" | "author">("student");
   const [university, setUniversity] = useState("");
   const [course, setCourse] = useState("1");
   const [error, setError] = useState("");
@@ -23,6 +24,7 @@ export function RegisterPage() {
         fullName,
         email,
         password,
+        role,
         university,
         course: Number(course),
       });
@@ -66,6 +68,17 @@ export function RegisterPage() {
               type="password"
               placeholder="Введите пароль"
             />
+          </div>
+
+          <div>
+            <label>Я хочу</label>
+            <select
+              value={role}
+              onChange={(event) => setRole(event.target.value as "student" | "author")}
+            >
+              <option value="student">Участвовать в проектах (студент)</option>
+              <option value="author">Создавать проекты и собирать команды (автор)</option>
+            </select>
           </div>
 
           <div>

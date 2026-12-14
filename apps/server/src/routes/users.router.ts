@@ -6,11 +6,14 @@ import {
   getUserByIdController,
   getUsersController,
   updateMeController,
+  updateUserRoleController,
 } from "../controllers/users.controller.js";
 import { authMiddleware } from "../middlewares/auth.middleware.js";
+import { requireRole } from "../middlewares/role.middleware.js";
 import { validate } from "../middlewares/validate.middleware.js";
 import {
   updateMeSchema,
+  updateUserRoleSchema,
   userIdParamsSchema,
 } from "../validators/user.validator.js";
 import {
@@ -21,8 +24,6 @@ import {
 import { updateUserSkillsSchema } from "../validators/skill.validator.js";
 
 export const usersRouter: express.Router = express.Router();
-
-usersRouter.use(authMiddleware);
 
 usersRouter.use(authMiddleware);
 
@@ -43,3 +44,9 @@ usersRouter.get(
   getUserSkillsController
 );
 usersRouter.get("/:id", validate(userIdParamsSchema), getUserByIdController);
+usersRouter.patch(
+  "/:id/role",
+  requireRole("curator"),
+  validate(updateUserRoleSchema),
+  updateUserRoleController
+);

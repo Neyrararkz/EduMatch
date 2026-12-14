@@ -5,6 +5,7 @@ export type RegisterInput = {
   fullName: string;
   email: string;
   password: string;
+  role: "student" | "author";
   university?: string;
   course?: number;
 };

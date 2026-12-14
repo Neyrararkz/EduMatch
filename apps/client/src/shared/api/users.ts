@@ -1,5 +1,13 @@
 import { apiRequest } from "./client";
-import type { User } from "../types/auth";
+import type { User, UserRole } from "../types/auth";
+
+export function updateUserRole(userId: string, role: UserRole, token: string) {
+  return apiRequest<{ user: User }>(`/users/${userId}/role`, {
+    method: "PATCH",
+    body: { role },
+    token,
+  });
+}
 
 export type UpdateProfileInput = {
   fullName?: string;

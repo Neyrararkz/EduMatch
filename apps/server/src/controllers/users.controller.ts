@@ -1,11 +1,35 @@
 import { type RequestHandler } from "express";
 
 import {
+  changeUserRole,
   deleteCurrentUser,
   getUserById,
   getUsers,
   updateCurrentUser,
 } from "../services/users.service.js";
+import { type UpdateUserRoleBody } from "../validators/user.validator.js";
+
+// Маршрут защищён authMiddleware + requireRole("curator"),
+// а id уже проверен Zod-схемой, поэтому здесь только вызов сервиса.
+export const updateUserRoleController: RequestHandler = async (
+  req,
+  res,
+  next
+) => {
+  try {
+    const { role } = req.body as UpdateUserRoleBody;
+
+    const user = await changeUserRole(
+      req.user!.userId,
+      req.params.id as string,
+      role
+    );
+
+    res.status(200).json({ user });
+  } catch (error) {
+    next(error);
+  }
+};
 
 export const getUsersController: RequestHandler = async (_req, res, next) => {
   try {

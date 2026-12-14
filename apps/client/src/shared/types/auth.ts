@@ -1,7 +1,16 @@
+export type UserRole = "student" | "author" | "curator";
+
+export const roleLabels: Record<UserRole, string> = {
+  student: "Студент",
+  author: "Автор проектов",
+  curator: "Куратор",
+};
+
 export type User = {
   id: string;
   full_name: string;
   email: string;
+  role: UserRole;
   avatar_url: string | null;
   about: string | null;
   university: string | null;
