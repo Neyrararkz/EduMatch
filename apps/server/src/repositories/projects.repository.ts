@@ -22,6 +22,8 @@ export type ProjectMember = {
   email: string;
   avatar_url: string | null;
   member_role: string;
+  role_id: string | null;
+  role_title: string | null;
 };
 
 export type ProjectFile = {
@@ -88,9 +90,12 @@ async function getProjectMembers(projectId: string): Promise<ProjectMember[]> {
       u.full_name,
       u.email,
       u.avatar_url,
-      pm.member_role
+      pm.member_role,
+      pm.role_id,
+      r.title AS role_title
     FROM project_members pm
     JOIN users u ON u.id = pm.user_id
+    LEFT JOIN project_roles r ON r.id = pm.role_id
     WHERE pm.project_id = $1
     ORDER BY pm.joined_at ASC
     `,
