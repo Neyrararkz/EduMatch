@@ -3,6 +3,7 @@ import { useParams } from "react-router-dom";
 
 import { useAuth } from "../app/AuthProvider";
 import { ProjectDetailsModal } from "../features/projects/ProjectDetailsModal";
+import { TelegramConnect } from "../features/telegram/TelegramConnect";
 import {
   getNotificationsSummary,
   markProjectChatAsRead,
@@ -411,6 +412,13 @@ export function UserProfilePage() {
                       : "Пользователь пока ничего не рассказал о себе.")}
                 </p>
               </div>
+
+              {isMyProfile && (
+                <TelegramConnect
+                  user={profileUser}
+                  onUnlinked={() => setProfileUser({ ...profileUser, telegram_linked: false })}
+                />
+              )}
 
               {isMyProfile && (
                 <button type="button" onClick={() => setIsEditing(true)}>
