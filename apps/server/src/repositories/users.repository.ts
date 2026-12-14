@@ -12,6 +12,7 @@ export type UserRecord = {
   university: string | null;
   course: number | null;
   rating: string | null;
+  hours_per_week: number | null;
   created_at: Date;
   updated_at: Date;
 };
@@ -45,9 +46,25 @@ const publicUserFields = `
   university,
   course,
   rating,
+  (SELECT hours_per_week FROM user_availability a WHERE a.user_id = users.id) AS hours_per_week,
   created_at,
   updated_at
 `;
+
+// Сколько часов в неделю пользователь готов тратить на проект (нужно для подбора).
+export async function upsertUserAvailability(
+  userId: string,
+  hoursPerWeek: number
+): Promise<void> {
+  await db.query(
+    `
+    INSERT INTO user_availability (user_id, hours_per_week)
+    VALUES ($1, $2)
+    ON CONFLICT (user_id) DO UPDATE SET hours_per_week = EXCLUDED.hours_per_week
+    `,
+    [userId, hoursPerWeek]
+  );
+}
 
 export async function findAllPublicUsers(): Promise<PublicUser[]> {
   const result = await db.query<PublicUser>(
