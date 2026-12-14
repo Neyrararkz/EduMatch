@@ -1,10 +1,12 @@
 import { db } from "../config/database.js";
+import { type UserRole } from "../utils/roles.js";
 
 export type UserRecord = {
   id: string;
   full_name: string;
   email: string;
   password_hash: string;
+  role: UserRole;
   avatar_url: string | null;
   about: string | null;
   university: string | null;
@@ -20,6 +22,7 @@ export type CreateUserInput = {
   fullName: string;
   email: string;
   passwordHash: string;
+  role: UserRole;
   university?: string | undefined;
   course?: number | undefined;
 };
@@ -36,6 +39,7 @@ const publicUserFields = `
   id,
   full_name,
   email,
+  role,
   avatar_url,
   about,
   university,
@@ -62,18 +66,7 @@ export async function findUserByEmail(
 ): Promise<UserRecord | null> {
   const result = await db.query<UserRecord>(
     `
-    SELECT
-      id,
-      full_name,
-      email,
-      password_hash,
-      avatar_url,
-      about,
-      university,
-      course,
-      rating,
-      created_at,
-      updated_at
+    SELECT ${publicUserFields}, password_hash
     FROM users
     WHERE email = $1
     `,
@@ -105,16 +98,18 @@ export async function createUser(input: CreateUserInput): Promise<PublicUser> {
       full_name,
       email,
       password_hash,
+      role,
       university,
       course
     )
-    VALUES ($1, $2, $3, $4, $5)
+    VALUES ($1, $2, $3, $4, $5, $6)
     RETURNING ${publicUserFields}
     `,
     [
       input.fullName,
       input.email.toLowerCase(),
       input.passwordHash,
+      input.role,
       input.university ?? null,
       input.course ?? null,
     ]
@@ -154,6 +149,23 @@ export async function updatePublicUserById(
       input.university ?? null,
       input.course ?? null,
     ]
+  );
+
+  return result.rows[0] ?? null;
+}
+
+export async function updateUserRole(
+  userId: string,
+  role: UserRole
+): Promise<PublicUser | null> {
+  const result = await db.query<PublicUser>(
+    `
+    UPDATE users
+    SET role = $2, updated_at = NOW()
+    WHERE id = $1
+    RETURNING ${publicUserFields}
+    `,
+    [userId, role]
   );
 
   return result.rows[0] ?? null;

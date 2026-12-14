@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { USER_ROLES } from "../utils/roles.js";
+
 const avatarUrlSchema = z.string().max(5_000_000).refine((value) => {
   if (value.startsWith("data:image/")) {
     return true;
@@ -34,5 +36,15 @@ export const updateMeSchema = z.object({
     }),
 });
 
-export type UserIdParams = z.infer<typeof userIdParamsSchema>["params"];
+export const updateUserRoleSchema = z.object({
+  params: z.object({
+    id: z.string().uuid("Invalid user id"),
+  }),
+  body: z.object({
+    role: z.enum(USER_ROLES),
+  }),
+});
+
+export type UpdateUserRoleBody = z.infer<typeof updateUserRoleSchema>["body"];
+export type UserIdParams =z.infer<typeof userIdParamsSchema>["params"];
 export type UpdateMeBody = z.infer<typeof updateMeSchema>["body"];

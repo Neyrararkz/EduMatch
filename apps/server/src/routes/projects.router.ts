@@ -9,6 +9,7 @@ import {
   updateProjectController,
 } from "../controllers/projects.controller.js";
 import { authMiddleware } from "../middlewares/auth.middleware.js";
+import { requireRole } from "../middlewares/role.middleware.js";
 import { validate } from "../middlewares/validate.middleware.js";
 import {
   createProjectSchema,
@@ -23,7 +24,12 @@ export const projectsRouter: express.Router = express.Router();
 
 projectsRouter.use(authMiddleware);
 
-projectsRouter.post("/", validate(createProjectSchema), createProjectController);
+projectsRouter.post(
+  "/",
+  requireRole("author", "curator"),
+  validate(createProjectSchema),
+  createProjectController
+);
 projectsRouter.get("/", getProjectsController);
 projectsRouter.get("/my", getMyProjectsController);
 
