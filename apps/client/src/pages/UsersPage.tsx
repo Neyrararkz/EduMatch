@@ -12,12 +12,6 @@ type UserWithSkills = User & {
   skills: UserSkill[];
 };
 
-const skillLevelLabels: Record<string, string> = {
-  beginner: "Начальный",
-  intermediate: "Средний",
-  advanced: "Продвинутый",
-};
-
 export function UsersPage() {
   const { accessToken, user: currentUser } = useAuth();
 
@@ -149,7 +143,7 @@ export function UsersPage() {
                     ) : (
                       user.skills.map((skill) => (
                         <span className="skill-checkbox" key={skill.id}>
-                          {skill.name} — {skillLevelLabels[skill.level]}
+                          {skill.name} — {skill.level_num}/5{skill.verified ? " ✓" : ""}
                         </span>
                       ))
                     )}

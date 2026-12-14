@@ -13,14 +13,15 @@ import { getMySkills, getSkills, getUserSkills, updateMySkills } from "../shared
 import { getUserById, updateMe, type UpdateProfileInput } from "../shared/api/users";
 import type { User } from "../shared/types/auth";
 import type { Project } from "../shared/types/project";
-import type { Skill, UpdateUserSkillInput, UserSkill } from "../shared/types/skill";
+import {
+  evidenceLabels,
+  skillLevelLabels,
+  toSkillInput,
+  type EvidenceType,
+  type Skill,
+  type UserSkill,
+} from "../shared/types/skill";
 import { UserAvatar } from "../shared/ui/UserAvatar";
-
-const skillLevelLabels = {
-  beginner: "Начальный",
-  intermediate: "Средний",
-  advanced: "Продвинутый",
-} as const;
 
 const statusLabels: Record<string, string> = {
   open: "Открыт",
@@ -234,54 +235,53 @@ export function UserProfilePage() {
     }
   }
 
-  async function handleSkillToggle(skillId: string) {
+  // Сохраняет весь список навыков; сервер возвращает его уже с verified.
+  async function saveSkills(nextSkills: UserSkill[]) {
     if (!accessToken || !isMyProfile) return;
-
-    const exists = skills.some((skill) => skill.id === skillId);
-
-    const nextSkills: UpdateUserSkillInput[] = exists
-      ? skills
-          .filter((skill) => skill.id !== skillId)
-          .map((skill) => ({
-            skillId: skill.id,
-            level: skill.level,
-          }))
-      : [
-          ...skills.map((skill) => ({
-            skillId: skill.id,
-            level: skill.level,
-          })),
-          {
-            skillId,
-            level: "beginner",
-          },
-        ];
+    setError("");
 
     try {
-      const response = await updateMySkills(nextSkills, accessToken);
+      const response = await updateMySkills(nextSkills.map(toSkillInput), accessToken);
       setSkills(response.skills);
     } catch (error) {
       setError(error instanceof Error ? error.message : "Не удалось обновить навыки");
     }
   }
 
-  async function handleSkillLevelChange(
-    skillId: string,
-    level: "beginner" | "intermediate" | "advanced"
-  ) {
-    if (!accessToken || !isMyProfile) return;
+  function handleSkillToggle(skill: Skill) {
+    const exists = skills.some((userSkill) => userSkill.id === skill.id);
 
-    const nextSkills: UpdateUserSkillInput[] = skills.map((skill) => ({
-      skillId: skill.id,
-      level: skill.id === skillId ? level : skill.level,
-    }));
-
-    try {
-      const response = await updateMySkills(nextSkills, accessToken);
-      setSkills(response.skills);
-    } catch (error) {
-      setError(error instanceof Error ? error.message : "Не удалось обновить уровень навыка");
+    if (exists) {
+      void saveSkills(skills.filter((userSkill) => userSkill.id !== skill.id));
+      return;
     }
+
+    void saveSkills([
+      ...skills,
+      {
+        id: skill.id,
+        name: skill.name,
+        level: "beginner",
+        level_num: 1,
+        evidence_type: "none",
+        evidence_url: null,
+        verified: false,
+      },
+    ]);
+  }
+
+  function handleSkillChange(skillId: string, patch: Partial<UserSkill>) {
+    const nextSkills = skills.map((skill) =>
+      skill.id === skillId ? { ...skill, ...patch } : skill
+    );
+    const changed = nextSkills.find((skill) => skill.id === skillId);
+
+    setSkills(nextSkills);
+
+    // Выбрали тип доказательства, а ссылки ещё нет — ждём, пока её введут.
+    if (changed && changed.evidence_type !== "none" && !changed.evidence_url) return;
+
+    void saveSkills(nextSkills);
   }
 
   async function handleProjectOpen(project: Project) {
@@ -470,22 +470,63 @@ export function UserProfilePage() {
               <div className="skills-grid">
                 {skills.map((skill) => (
                   <div className="profile-skill-chip" key={skill.id}>
-                    <span>{skill.name} — {skillLevelLabels[skill.level]}</span>
+                    <span>
+                      {skill.name} — {skill.level_num}/5 ({skillLevelLabels[skill.level_num]})
+                      {skill.verified ? " ✓ подтверждён" : ""}
+                    </span>
+
+                    {skill.evidence_url && (
+                      <a href={skill.evidence_url} target="_blank" rel="noreferrer">
+                        {skill.evidence_type === "peer_review"
+                          ? "Оценка команды"
+                          : evidenceLabels[skill.evidence_type]}
+                      </a>
+                    )}
 
                     {isMyProfile && isEditing && (
-                      <select
-                        value={skill.level}
-                        onChange={(event) =>
-                          handleSkillLevelChange(
-                            skill.id,
-                            event.target.value as "beginner" | "intermediate" | "advanced"
-                          )
-                        }
-                      >
-                        <option value="beginner">Начальный</option>
-                        <option value="intermediate">Средний</option>
-                        <option value="advanced">Продвинутый</option>
-                      </select>
+                      <>
+                        <select
+                          value={skill.level_num}
+                          onChange={(event) =>
+                            handleSkillChange(skill.id, { level_num: Number(event.target.value) })
+                          }
+                        >
+                          {[1, 2, 3, 4, 5].map((level) => (
+                            <option key={level} value={level}>
+                              {level} — {skillLevelLabels[level]}
+                            </option>
+                          ))}
+                        </select>
+
+                        <select
+                          value={skill.evidence_type === "peer_review" ? "none" : skill.evidence_type}
+                          onChange={(event) =>
+                            handleSkillChange(skill.id, {
+                              evidence_type: event.target.value as EvidenceType,
+                            })
+                          }
+                        >
+                          {(Object.keys(evidenceLabels) as EvidenceType[]).map((type) => (
+                            <option key={type} value={type}>
+                              {evidenceLabels[type]}
+                            </option>
+                          ))}
+                        </select>
+
+                        {skill.evidence_type !== "none" && skill.evidence_type !== "peer_review" && (
+                          <input
+                            type="url"
+                            placeholder="https://..."
+                            defaultValue={skill.evidence_url ?? ""}
+                            onBlur={(event) => {
+                              const url = event.target.value.trim();
+                              if (url && url !== skill.evidence_url) {
+                                handleSkillChange(skill.id, { evidence_url: url });
+                              }
+                            }}
+                          />
+                        )}
+                      </>
                     )}
                   </div>
                 ))}
@@ -505,7 +546,7 @@ export function UserProfilePage() {
                         <input
                           type="checkbox"
                           checked={checked}
-                          onChange={() => handleSkillToggle(skill.id)}
+                          onChange={() => handleSkillToggle(skill)}
                         />
                         {skill.name}
                       </label>
