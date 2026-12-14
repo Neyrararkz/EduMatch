@@ -39,7 +39,10 @@ export async function updateSkillsForUser(
     userId,
     input.skills.map((skill) => ({
       skillId: skill.skillId,
-      level: skill.level,
+      levelNum: skill.level,
+      evidenceType: skill.evidenceType,
+      // без типа доказательства ссылка не хранится
+      evidenceUrl: skill.evidenceType === "none" ? null : skill.evidenceUrl ?? null,
     }))
   );
 }
