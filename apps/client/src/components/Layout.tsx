@@ -88,7 +88,10 @@ export function Layout({ children }: LayoutProps) {
           </Link>
 
           <nav className="sidebar-nav">
-            {navItems.map((item) => {
+            {(user?.role === "curator"
+              ? [...navItems, { to: "/curator", label: "Куратор" }]
+              : navItems
+            ).map((item) => {
               const isActive = pathname.startsWith(item.to);
 
               const badgeCount =
