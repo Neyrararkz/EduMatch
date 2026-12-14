@@ -58,13 +58,15 @@ export function TelegramConnect({ user, onUnlinked }: Props) {
           </button>
         </>
       ) : linkUrl ? (
-        <p>
-          <a href={linkUrl} target="_blank" rel="noreferrer">
-            Открыть бота и нажать «Старт»
+        <>
+          <a className="button-link" href={linkUrl} target="_blank" rel="noreferrer">
+            Открыть бота в Telegram
           </a>
-          <br />
-          Ссылка одноразовая и действует 10 минут. После привязки обновите страницу.
-        </p>
+          <p>
+            В боте нажмите «Старт». Ссылка одноразовая и действует 10 минут. После привязки
+            обновите страницу.
+          </p>
+        </>
       ) : (
         <>
           <p>Приглашения в команды будут приходить в бот с кнопками «Принять» и «Отклонить».</p>
