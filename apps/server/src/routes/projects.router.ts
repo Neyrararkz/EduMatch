@@ -26,6 +26,13 @@ import {
   getProjectRolesController,
 } from "../controllers/teamMatching.controller.js";
 import {
+  createInviteController,
+  createReviewController,
+  getProjectInvitesController,
+  getReviewStateController,
+} from "../controllers/invites.controller.js";
+import { createInviteSchema, createReviewSchema } from "../validators/invite.validator.js";
+import {
   createProjectRoleSchema,
   projectRoleParamsSchema,
 } from "../validators/projectRole.validator.js";
@@ -56,6 +63,16 @@ projectsRouter.get(
   validate(projectIdParamsSchema),
   getProjectMatchingController
 );
+
+// Приглашения на роль (создаёт создатель проекта/куратор) и peer review (участники)
+projectsRouter.post(
+  "/:id/roles/:roleId/invites",
+  validate(createInviteSchema),
+  createInviteController
+);
+projectsRouter.get("/:id/invites", validate(projectIdParamsSchema), getProjectInvitesController);
+projectsRouter.get("/:id/reviews", validate(projectIdParamsSchema), getReviewStateController);
+projectsRouter.post("/:id/reviews", validate(createReviewSchema), createReviewController);
 
 projectsRouter.post(
   "/:id/applications",

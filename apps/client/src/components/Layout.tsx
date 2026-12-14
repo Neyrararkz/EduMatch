@@ -18,6 +18,7 @@ const navItems = [
 
 const emptySummary: NotificationsSummary = {
   pendingApplicationsCount: 0,
+  pendingInvitesCount: 0,
   unreadMessagesCount: 0,
   unreadMessagesByProject: [],
 };
@@ -95,7 +96,9 @@ export function Layout({ children }: LayoutProps) {
               const isActive = pathname.startsWith(item.to);
 
               const badgeCount =
-                item.to === "/applications" ? summary.pendingApplicationsCount : 0;
+                item.to === "/applications"
+                  ? summary.pendingApplicationsCount + summary.pendingInvitesCount
+                  : 0;
 
               return (
                 <Link

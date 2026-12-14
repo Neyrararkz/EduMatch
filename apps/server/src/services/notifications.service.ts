@@ -4,15 +4,18 @@ import {
   markProjectChatAsRead,
   type NotificationsSummary,
 } from "../repositories/notifications.repository.js";
+import { countPendingInvitesForUser } from "../repositories/invites.repository.js";
 import { AppError } from "../utils/app-error.js";
 
 export async function getNotificationsSummary(
   userId: string
 ): Promise<NotificationsSummary> {
-  const [pendingApplicationsCount, unreadMessagesByProject] = await Promise.all([
-    countPendingIncomingApplications(userId),
-    findUnreadMessagesByProject(userId),
-  ]);
+  const [pendingApplicationsCount, pendingInvitesCount, unreadMessagesByProject] =
+    await Promise.all([
+      countPendingIncomingApplications(userId),
+      countPendingInvitesForUser(userId),
+      findUnreadMessagesByProject(userId),
+    ]);
 
   const unreadMessagesCount = unreadMessagesByProject.reduce(
     (sum, project) => sum + project.unread_count,
@@ -21,6 +24,7 @@ export async function getNotificationsSummary(
 
   return {
     pendingApplicationsCount,
+    pendingInvitesCount,
     unreadMessagesCount,
     unreadMessagesByProject,
   };

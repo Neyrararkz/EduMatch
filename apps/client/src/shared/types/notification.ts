@@ -6,6 +6,7 @@ export type ProjectUnreadMessages = {
 
 export type NotificationsSummary = {
   pendingApplicationsCount: number;
+  pendingInvitesCount: number;
   unreadMessagesCount: number;
   unreadMessagesByProject: ProjectUnreadMessages[];
 };

@@ -61,12 +61,18 @@ export async function getProjectMatching(
   projectId: string,
   userId: string
 ): Promise<MatchingResult> {
-  await assertCanManageProject(projectId, userId);
+  const project = await assertCanManageProject(projectId, userId);
 
-  const [roles, candidates] = await Promise.all([
+  const [allRoles, candidates] = await Promise.all([
     loadRoles(projectId),
     loadCandidates(projectId),
   ]);
+
+  // Подбираем только на свободные роли: занятые уже есть в project_members.role_id.
+  const filledRoleIds = new Set(
+    project.members.map((member) => member.role_id).filter((id) => id !== null)
+  );
+  const roles = allRoles.filter((role) => !filledRoleIds.has(role.id));
 
   const ranked = roles.map((role) => ({
     roleId: role.id,
@@ -80,6 +86,9 @@ export async function getProjectMatching(
       ...role,
       candidates: role.candidates.slice(0, TOP_CANDIDATES),
     })),
-    teams: buildTeams(ranked),
+    teams:
+      roles.length === 0 && allRoles.length > 0
+        ? { ok: false, message: "Все роли уже заняты", uncoveredRoles: [] }
+        : buildTeams(ranked),
   };
 }

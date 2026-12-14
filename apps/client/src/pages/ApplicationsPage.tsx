@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 
 import { useAuth } from "../app/AuthProvider";
 import { ProjectDetailsModal } from "../features/projects/ProjectDetailsModal";
+import { InvitesSection } from "../features/team/InvitesSection";
 import {
   acceptApplication,
   getIncomingApplications,
@@ -118,6 +119,8 @@ export function ApplicationsPage() {
       <h1>Заявки</h1>
 
       {error && <p>{error}</p>}
+
+      <InvitesSection />
 
       <section>
         <h2>Мои заявки</h2>
