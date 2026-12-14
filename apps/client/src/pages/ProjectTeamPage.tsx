@@ -2,17 +2,25 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router-dom";
 
 import { useAuth } from "../app/AuthProvider";
-import { getProjectById } from "../shared/api/projects";
+import { PeerReviewSection } from "../features/team/PeerReviewSection";
+import { getProjectById, updateProject } from "../shared/api/projects";
 import { getSkills } from "../shared/api/skills";
 import {
   createProjectRole,
   deleteProjectRole,
+  getProjectInvites,
   getProjectMatching,
   getProjectRoles,
+  inviteToRole,
 } from "../shared/api/team";
 import type { Project } from "../shared/types/project";
 import { skillLevelLabels, type Skill } from "../shared/types/skill";
-import type { MatchingResponse, ProjectRole } from "../shared/types/team";
+import {
+  inviteStatusLabels,
+  type Invite,
+  type MatchingResponse,
+  type ProjectRole,
+} from "../shared/types/team";
 
 type RequirementDraft = { skillId: string; minLevel: number; weight: number };
 
@@ -72,6 +80,62 @@ export function ProjectTeamPage() {
   const canManage = Boolean(
     user && project && (user.id === project.creator_id || user.role === "curator")
   );
+
+  const [invites, setInvites] = useState<Invite[]>([]);
+
+  useEffect(() => {
+    if (!accessToken || !projectId || !canManage) return;
+
+    getProjectInvites(projectId, accessToken)
+      .then((response) => setInvites(response.invites))
+      .catch(() => setInvites([]));
+  }, [accessToken, projectId, canManage]);
+
+  function memberInRole(roleId: string) {
+    return project?.members.find((member) => member.role_id === roleId) ?? null;
+  }
+
+  function hasPendingInvite(roleId: string, userId: string) {
+    return invites.some(
+      (invite) =>
+        invite.role_id === roleId && invite.user_id === userId && invite.status === "pending"
+    );
+  }
+
+  async function handleInvite(roleId: string, userId: string) {
+    if (!accessToken || !projectId) return;
+    setError("");
+
+    try {
+      const response = await inviteToRole(projectId, roleId, userId, accessToken);
+      setInvites((prev) => [response.invite, ...prev.filter((i) => i.id !== response.invite.id)]);
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Не удалось отправить приглашение");
+    }
+  }
+
+  async function handleInviteTeam(members: { roleId: string; userId: string }[]) {
+    for (const member of members) {
+      if (!hasPendingInvite(member.roleId, member.userId)) {
+        await handleInvite(member.roleId, member.userId);
+      }
+    }
+  }
+
+  async function handleCompleteProject() {
+    if (!accessToken || !projectId) return;
+    if (!window.confirm("Завершить проект? После этого участники смогут оценить друг друга.")) {
+      return;
+    }
+    setError("");
+
+    try {
+      const response = await updateProject(projectId, { status: "completed" }, accessToken);
+      setProject(response.project);
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Не удалось завершить проект");
+    }
+  }
 
   function updateRequirement(index: number, patch: Partial<RequirementDraft>) {
     setRequirements((prev) =>
@@ -151,6 +215,28 @@ export function ProjectTeamPage() {
       {error && <p className="form-error">{error}</p>}
 
       <section className="profile-section-card">
+        <h2>Состав команды</h2>
+        <p>Статус проекта: {project.status === "completed" ? "завершён" : project.status}</p>
+
+        <ul>
+          {project.members.map((member) => (
+            <li key={member.id}>
+              <Link to={`/users/${member.id}`}>{member.full_name}</Link> —{" "}
+              {member.role_title ?? (member.member_role === "creator" ? "автор проекта" : "участник")}
+            </li>
+          ))}
+        </ul>
+
+        {user?.id === project.creator_id && project.status !== "completed" && (
+          <button type="button" onClick={handleCompleteProject}>
+            Завершить проект
+          </button>
+        )}
+      </section>
+
+      <PeerReviewSection key={project.status} projectId={project.id} />
+
+      <section className="profile-section-card">
         <h2>Роли ({roles.length})</h2>
 
         {roles.length === 0 && <p>Роли пока не заданы.</p>}
@@ -160,6 +246,11 @@ export function ProjectTeamPage() {
             <article className="teammate-card" key={role.id}>
               <h3>{role.title}</h3>
               <p>{role.hoursPerWeek} ч/нед</p>
+              <p>
+                {memberInRole(role.id)
+                  ? `Занята: ${memberInRole(role.id)!.full_name}`
+                  : "Свободна"}
+              </p>
 
               <div className="skills-grid">
                 {role.requirements.map((req) => (
@@ -271,6 +362,19 @@ export function ProjectTeamPage() {
         )}
       </section>
 
+      {canManage && invites.length > 0 && (
+        <section className="profile-section-card">
+          <h2>Отправленные приглашения</h2>
+          <ul>
+            {invites.map((invite) => (
+              <li key={invite.id}>
+                {invite.user_full_name} → {invite.role_title}: {inviteStatusLabels[invite.status]}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       {canManage && (
         <section className="profile-section-card">
           <h2>Подбор команды</h2>
@@ -302,6 +406,9 @@ export function ProjectTeamPage() {
                           {member.score}%)
                         </p>
                       ))}
+                      <button type="button" onClick={() => handleInviteTeam(team.members)}>
+                        Пригласить этот состав
+                      </button>
                     </article>
                   ))}
                 </div>
@@ -323,7 +430,16 @@ export function ProjectTeamPage() {
                     role.candidates.map((candidate) => (
                       <div className="team-candidate" key={candidate.userId}>
                         <strong>{candidate.score}%</strong>{" "}
-                        <Link to={`/users/${candidate.userId}`}>{candidate.fullName}</Link>
+                        <Link to={`/users/${candidate.userId}`}>{candidate.fullName}</Link>{" "}
+                        <button
+                          type="button"
+                          disabled={hasPendingInvite(role.roleId, candidate.userId)}
+                          onClick={() => handleInvite(role.roleId, candidate.userId)}
+                        >
+                          {hasPendingInvite(role.roleId, candidate.userId)
+                            ? "Приглашён"
+                            : "Пригласить"}
+                        </button>
                         <ul>
                           {candidate.reasons.map((reason) => (
                             <li key={reason}>{reason}</li>

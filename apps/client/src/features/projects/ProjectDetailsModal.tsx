@@ -260,7 +260,7 @@ export function ProjectDetailsModal({
                       size="sm"
                     />
                     <span>{member.full_name}</span>
-                    <span>— {member.member_role}</span>
+                    <span>— {member.role_title ?? member.member_role}</span>
                   </Link>
                 </li>
               ))}

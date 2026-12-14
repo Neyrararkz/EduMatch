@@ -9,6 +9,8 @@ export type ProjectMember = {
   email: string;
   avatar_url: string | null;
   member_role: string;
+  role_id: string | null;
+  role_title: string | null;
 };
 
 export type ProjectFile = {
