@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 
 import { useAuth } from "../../app/AuthProvider";
 import { getMyApplications, submitApplication } from "../../shared/api/applications";
@@ -46,6 +46,7 @@ export function ProjectDetailsModal({
   onProjectDeleted,
 }: ProjectDetailsModalProps) {
   const { accessToken, user } = useAuth();
+  const navigate = useNavigate();
 
   const [currentProject, setCurrentProject] = useState(project);
   const [isEditing, setIsEditing] = useState(false);
@@ -272,9 +273,9 @@ export function ProjectDetailsModal({
         {error && <p className="form-error">{error}</p>}
 
         <div className="modal-actions">
-          <Link to={`/projects/${currentProject.id}/team`}>
+          <button type="button" onClick={() => navigate(`/projects/${currentProject.id}/team`)}>
             {isCreator || user?.role === "curator" ? "Роли и подбор команды" : "Роли в команде"}
-          </Link>
+          </button>
 
           {isCreator && (
             <>
