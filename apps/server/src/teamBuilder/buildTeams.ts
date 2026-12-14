@@ -56,7 +56,7 @@ export function buildTeams(
       return;
     }
 
-    const pool = pools[i];
+    const pool = pools[i]!; // i < pools.length, проверено выше
     for (const c of pool.candidates) {
       if (used.has(c.userId)) continue; // один человек — одна роль
       used.add(c.userId);

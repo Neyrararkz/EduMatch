@@ -26,10 +26,10 @@ test("студент не занимает две роли", () => {
   }
   // лучший вариант: B на frontend, A на backend -> 0.7*87.5 + 0.3*80 = 85
   assert.deepEqual(
-    res.teams[0].members.map((m) => m.userId),
+    res.teams[0]!.members.map((m) => m.userId),
     ["B", "A"],
   );
-  assert.equal(res.teams[0].teamScore, 85);
+  assert.equal(res.teams[0]!.teamScore, 85);
 });
 
 test("незакрытая роль возвращает понятное сообщение", () => {
@@ -50,7 +50,7 @@ test("штраф за слабое звено: 0.7*avg + 0.3*min", () => {
     { roleId: "r2", roleTitle: "Backend", candidates: [c("B", 60)] },
   ]);
   assert.ok(res.ok);
-  assert.equal(res.teams[0].teamScore, 74); // а не 80 (простое среднее)
+  assert.equal(res.teams[0]!.teamScore, 74); // а не 80 (простое среднее)
 });
 
 test("если на две роли один и тот же человек — вернуть сообщение, а не пустой результат", () => {
