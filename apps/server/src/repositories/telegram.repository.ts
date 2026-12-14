@@ -87,15 +87,18 @@ export async function updateNotificationLog(
   status: Exclude<NotificationStatus, "pending">,
   error: string | null
 ): Promise<void> {
+  // skipped — отправки не было, поэтому попытка не считается.
+  const attemptIncrement = status === "skipped" ? 0 : 1;
+
   await db.query(
     `
     UPDATE notifications
     SET status = $2,
-        attempts = attempts + CASE WHEN $2 = 'skipped' THEN 0 ELSE 1 END,
-        last_error = $3,
-        sent_at = CASE WHEN $2 = 'sent' THEN NOW() ELSE sent_at END
+        attempts = attempts + $3,
+        last_error = $4,
+        sent_at = CASE WHEN $5 THEN NOW() ELSE sent_at END
     WHERE id = $1
     `,
-    [id, status, error]
+    [id, status, attemptIncrement, error, status === "sent"]
   );
 }
