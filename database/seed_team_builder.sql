@@ -90,6 +90,11 @@ WHERE s.id = us.skill_id
     ('00000000-0000-4000-8000-000000000103', 'Figma')
   );
 
+-- У доказательства должна быть ссылка (так требует API навыков). Для демо — заглушки.
+UPDATE user_skills
+SET evidence_url = 'https://example.com/evidence/' || evidence_type
+WHERE evidence_type <> 'none' AND evidence_url IS NULL;
+
 -- Проекты: 801 «Сервис аренды» (3 роли), 802 «Smart Campus Assistant» (4 роли), 803 завершённый (для peer review)
 INSERT INTO projects (id, creator_id, title, description, status, deadline) VALUES
   ('00000000-0000-4000-8000-000000000801', '00000000-0000-4000-8000-000000000101',
