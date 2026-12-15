@@ -90,7 +90,7 @@ export function Layout({ children }: LayoutProps) {
 
           <nav className="sidebar-nav">
             {(user?.role === "curator"
-              ? [...navItems, { to: "/curator", label: "Куратор" }]
+              ? [...navItems, { to: "/curator", label: "Панель куратора" }]
               : navItems
             ).map((item) => {
               const isActive = pathname.startsWith(item.to);
