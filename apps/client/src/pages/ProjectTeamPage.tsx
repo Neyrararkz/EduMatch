@@ -13,7 +13,7 @@ import {
   getProjectRoles,
   inviteToRole,
 } from "../shared/api/team";
-import type { Project } from "../shared/types/project";
+import { projectStatusLabels, type Project } from "../shared/types/project";
 import { skillLevelLabels, type Skill } from "../shared/types/skill";
 import {
   inviteStatusLabels,
@@ -216,7 +216,7 @@ export function ProjectTeamPage() {
 
       <section className="profile-section-card">
         <h2>Состав команды</h2>
-        <p>Статус проекта: {project.status === "completed" ? "завершён" : project.status}</p>
+        <p>Статус проекта: {projectStatusLabels[project.status] ?? project.status}</p>
 
         <ul>
           {project.members.map((member) => (
