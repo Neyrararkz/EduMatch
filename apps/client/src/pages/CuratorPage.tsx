@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Navigate } from "react-router-dom";
 
 import { useAuth } from "../app/AuthProvider";
+import { NotificationLog } from "../features/curator/NotificationLog";
 import { deleteProject, getProjects } from "../shared/api/projects";
 import { getUsers, updateUserRole } from "../shared/api/users";
 import { roleLabels, type User, type UserRole } from "../shared/types/auth";
@@ -177,6 +178,8 @@ export function CuratorPage() {
           ))}
         </div>
       </section>
+
+      <NotificationLog />
     </section>
   );
 }

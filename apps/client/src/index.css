@@ -1207,3 +1207,9 @@ form > div {
   background: var(--hover);
   border-color: #4c5560;
 }
+
+/* Журнал уведомлений: длинный текст переносится, а не растягивает карточку */
+.notification-log-text {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}

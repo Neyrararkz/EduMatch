@@ -50,4 +50,7 @@ export const env = {
   TELEGRAM_WEBHOOK_SECRET: optional("TELEGRAM_WEBHOOK_SECRET", ""),
   // Публичный адрес сервера для webhook. На Render переменная RENDER_EXTERNAL_URL есть всегда.
   PUBLIC_SERVER_URL: optional("PUBLIC_SERVER_URL", process.env.RENDER_EXTERNAL_URL ?? ""),
+
+  // Секрет для внешнего планировщика (cron-job.org), который вызывает /api/cron/reminders.
+  CRON_SECRET: optional("CRON_SECRET", ""),
 } as const;
