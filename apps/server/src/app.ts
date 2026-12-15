@@ -16,6 +16,7 @@ import { applicationsRouter } from "./routes/applications.router.js";
 import { notificationsRouter } from "./routes/notifications.router.js";
 import { invitesRouter } from "./routes/invites.router.js";
 import { telegramRouter } from "./routes/telegram.router.js";
+import { cronRouter } from "./routes/cron.router.js";
 
 const notFoundHandler: RequestHandler = (_req, res) => {
   res.status(404).json({
@@ -61,6 +62,7 @@ export const createApp = (): Express => {
   app.use("/api/notifications", notificationsRouter);
   app.use("/api/invites", invitesRouter);
   app.use("/api/telegram", telegramRouter);
+  app.use("/api/cron", cronRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

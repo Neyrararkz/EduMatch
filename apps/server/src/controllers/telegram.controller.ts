@@ -6,14 +6,14 @@ import {
   handleTelegramUpdate,
   unlinkTelegram,
 } from "../services/telegramBot.service.js";
-import { getAuthUserId } from "../utils/request.js";
+import { getAuthUserId, isValidSecret } from "../utils/request.js";
 
 // Telegram присылает сюда каждое сообщение и нажатие кнопки.
 // Проверяем секрет из заголовка: без него любой мог бы слать нам поддельные обновления.
 export const telegramWebhookController: RequestHandler = (req, res) => {
   const secret = req.header("x-telegram-bot-api-secret-token");
 
-  if (!env.TELEGRAM_WEBHOOK_SECRET || secret !== env.TELEGRAM_WEBHOOK_SECRET) {
+  if (!isValidSecret(secret, env.TELEGRAM_WEBHOOK_SECRET)) {
     res.sendStatus(401);
     return;
   }

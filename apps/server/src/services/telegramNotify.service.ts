@@ -2,7 +2,7 @@ import { env } from "../config/env.js";
 import type { InviteRecord } from "../repositories/invites.repository.js";
 import {
   createNotificationLog,
-  findTelegramUserById,
+  findNotificationForDelivery,
   updateNotificationLog,
   type NotificationStatus,
 } from "../repositories/telegram.repository.js";
@@ -23,32 +23,37 @@ export async function notifyUser(
   replyMarkup?: InlineKeyboard
 ): Promise<NotificationStatus> {
   try {
-    const user = await findTelegramUserById(userId);
-
-    if (!user) return "skipped";
-
     const logId = await createNotificationLog({ userId, type, text, replyMarkup });
-
-    let skipReason: string | null = null;
-    if (!isTelegramEnabled()) skipReason = "Бот выключен на сервере";
-    else if (!user.telegram_chat_id) skipReason = "Telegram не подключён";
-    else if (!user.telegram_notifications) skipReason = "Уведомления выключены (/off)";
-
-    if (skipReason || !user.telegram_chat_id) {
-      await updateNotificationLog(logId, "skipped", skipReason);
-      return "skipped";
-    }
-
-    try {
-      await sendMessage(user.telegram_chat_id, text, replyMarkup);
-      await updateNotificationLog(logId, "sent", null);
-      return "sent";
-    } catch (error) {
-      await updateNotificationLog(logId, "failed", (error as Error).message);
-      return "failed";
-    }
+    return await deliverNotification(logId);
   } catch (error) {
     console.error("[telegram] notifyUser failed:", error);
+    return "failed";
+  }
+}
+
+// Отправляет уже записанное в журнал уведомление и сохраняет итог.
+// Используется и при первой отправке, и при повторе (retry) из журнала или по cron.
+export async function deliverNotification(logId: string): Promise<NotificationStatus> {
+  const item = await findNotificationForDelivery(logId);
+
+  if (!item) return "skipped";
+
+  let skipReason: string | null = null;
+  if (!isTelegramEnabled()) skipReason = "Бот выключен на сервере";
+  else if (!item.telegram_chat_id) skipReason = "Telegram не подключён";
+  else if (!item.telegram_notifications) skipReason = "Уведомления выключены (/off)";
+
+  if (skipReason || !item.telegram_chat_id) {
+    await updateNotificationLog(logId, "skipped", skipReason);
+    return "skipped";
+  }
+
+  try {
+    await sendMessage(item.telegram_chat_id, item.text, item.reply_markup ?? undefined);
+    await updateNotificationLog(logId, "sent", null);
+    return "sent";
+  } catch (error) {
+    await updateNotificationLog(logId, "failed", (error as Error).message);
     return "failed";
   }
 }
