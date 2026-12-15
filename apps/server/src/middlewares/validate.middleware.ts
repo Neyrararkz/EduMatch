@@ -25,7 +25,11 @@ export function validate(schema: ZodType): RequestHandler {
 
     if (data.body) req.body = data.body;
     if (data.params) req.params = data.params as typeof req.params;
-    if (data.query) req.query = data.query as typeof req.query;
+    // В Express 5 req.query — только геттер, обычное присваивание бросает TypeError.
+    // Поэтому подменяем свойство целиком на проверенные данные.
+    if (data.query) {
+      Object.defineProperty(req, "query", { value: data.query, writable: true, configurable: true });
+    }
 
     return next();
   };
