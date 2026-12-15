@@ -1134,8 +1134,21 @@ form > div {
 }
 
 @media (max-width: 640px) {
+  /* На телефоне меню и полоса с аватаром не закрепляются сверху:
+     иначе они занимают четверть экрана при прокрутке. */
   .sidebar {
+    position: static;
     align-items: flex-start;
+  }
+
+  .topbar {
+    position: static;
+    height: auto;
+    padding: 8px 14px;
+  }
+
+  .sidebar-link {
+    padding: 8px 10px;
   }
 
   .sidebar-top {
