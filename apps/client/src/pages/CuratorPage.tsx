@@ -11,6 +11,15 @@ import { UserAvatar } from "../shared/ui/UserAvatar";
 
 const allRoles = Object.keys(roleLabels) as UserRole[];
 
+// Разделы панели: показываем один, чтобы не листать до журнала через все карточки.
+type CuratorTab = "users" | "projects" | "log";
+
+const tabs: { id: CuratorTab; label: string }[] = [
+  { id: "users", label: "Пользователи" },
+  { id: "projects", label: "Проекты" },
+  { id: "log", label: "Журнал уведомлений" },
+];
+
 // Страница куратора: управление ролями пользователей и модерация проектов.
 // Доступ проверяется и здесь (чтобы не показывать страницу), и на сервере
 // (requireRole("curator")) — проверка на клиенте сама по себе ничего не защищает.
@@ -23,6 +32,7 @@ export function CuratorPage() {
   const [roleFilter, setRoleFilter] = useState<"all" | UserRole>("all");
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(true);
+  const [activeTab, setActiveTab] = useState<CuratorTab>("users");
 
   useEffect(() => {
     async function loadData() {
@@ -37,7 +47,11 @@ export function CuratorPage() {
         setUsers(usersResponse.users);
         setProjects(projectsResponse.projects);
       } catch (error) {
-        setError(error instanceof Error ? error.message : "Не удалось загрузить данные");
+        setError(
+          error instanceof Error
+            ? error.message
+            : "Не удалось загрузить данные",
+        );
       } finally {
         setIsLoading(false);
       }
@@ -62,7 +76,7 @@ export function CuratorPage() {
 
   const userNames = useMemo(
     () => new Map(users.map((user) => [user.id, user.full_name])),
-    [users]
+    [users],
   );
 
   if (currentUser?.role !== "curator") {
@@ -77,10 +91,12 @@ export function CuratorPage() {
       const response = await updateUserRole(userId, role, accessToken);
 
       setUsers((prev) =>
-        prev.map((user) => (user.id === userId ? response.user : user))
+        prev.map((user) => (user.id === userId ? response.user : user)),
       );
     } catch (error) {
-      setError(error instanceof Error ? error.message : "Не удалось изменить роль");
+      setError(
+        error instanceof Error ? error.message : "Не удалось изменить роль",
+      );
     }
   }
 
@@ -93,7 +109,9 @@ export function CuratorPage() {
       await deleteProject(project.id, accessToken);
       setProjects((prev) => prev.filter((item) => item.id !== project.id));
     } catch (error) {
-      setError(error instanceof Error ? error.message : "Не удалось удалить проект");
+      setError(
+        error instanceof Error ? error.message : "Не удалось удалить проект",
+      );
     }
   }
 
@@ -105,81 +123,113 @@ export function CuratorPage() {
     <section>
       <h1>Панель куратора</h1>
 
+      <div className="curator-tabs" role="tablist">
+        {tabs.map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            role="tab"
+            aria-selected={activeTab === tab.id}
+            className={activeTab === tab.id ? "active" : undefined}
+            onClick={() => setActiveTab(tab.id)}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
       {error && <p className="form-error">{error}</p>}
 
-      <section className="projects-section">
-        <h2>Пользователи ({filteredUsers.length})</h2>
+      {activeTab === "users" && (
+        <section className="projects-section">
+          <h2>Пользователи ({filteredUsers.length})</h2>
 
-        <div className="page-controls">
-          <input
-            placeholder="Поиск по имени или email"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-          />
+          <div className="page-controls">
+            <input
+              placeholder="Поиск по имени или email"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+            />
 
-          <select
-            value={roleFilter}
-            onChange={(event) => setRoleFilter(event.target.value as "all" | UserRole)}
-          >
-            <option value="all">Все роли</option>
-            {allRoles.map((role) => (
-              <option key={role} value={role}>
-                {roleLabels[role]}
-              </option>
-            ))}
-          </select>
-        </div>
+            <select
+              value={roleFilter}
+              onChange={(event) =>
+                setRoleFilter(event.target.value as "all" | UserRole)
+              }
+            >
+              <option value="all">Все роли</option>
+              {allRoles.map((role) => (
+                <option key={role} value={role}>
+                  {roleLabels[role]}
+                </option>
+              ))}
+            </select>
+          </div>
 
-        <div className="cards-list">
-          {filteredUsers.map((user) => (
-            <article className="teammate-card" key={user.id}>
-              <div className="teammate-header">
-                <UserAvatar src={user.avatar_url} name={user.full_name} size="md" />
+          <div className="cards-list">
+            {filteredUsers.map((user) => (
+              <article className="teammate-card" key={user.id}>
+                <div className="teammate-header">
+                  <UserAvatar
+                    src={user.avatar_url}
+                    name={user.full_name}
+                    size="md"
+                  />
 
-                <div>
-                  <h2>{user.full_name}</h2>
-                  <p>{user.email}</p>
+                  <div>
+                    <h2>{user.full_name}</h2>
+                    <p>{user.email}</p>
+                  </div>
                 </div>
-              </div>
 
-              <select
-                value={user.role}
-                disabled={user.id === currentUser.id}
-                title={user.id === currentUser.id ? "Свою роль менять нельзя" : undefined}
-                onChange={(event) =>
-                  handleRoleChange(user.id, event.target.value as UserRole)
-                }
-              >
-                {allRoles.map((role) => (
-                  <option key={role} value={role}>
-                    {roleLabels[role]}
-                  </option>
-                ))}
-              </select>
-            </article>
-          ))}
-        </div>
-      </section>
+                <select
+                  value={user.role}
+                  disabled={user.id === currentUser.id}
+                  title={
+                    user.id === currentUser.id
+                      ? "Свою роль менять нельзя"
+                      : undefined
+                  }
+                  onChange={(event) =>
+                    handleRoleChange(user.id, event.target.value as UserRole)
+                  }
+                >
+                  {allRoles.map((role) => (
+                    <option key={role} value={role}>
+                      {roleLabels[role]}
+                    </option>
+                  ))}
+                </select>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
 
-      <section className="projects-section">
-        <h2>Проекты ({projects.length})</h2>
+      {activeTab === "projects" && (
+        <section className="projects-section">
+          <h2>Проекты ({projects.length})</h2>
 
-        <div className="cards-list">
-          {projects.map((project) => (
-            <article className="project-card" key={project.id}>
-              <h2>{project.title}</h2>
-              <p>Автор: {userNames.get(project.creator_id) ?? "—"}</p>
-              <p>Статус: {project.status}</p>
+          <div className="cards-list">
+            {projects.map((project) => (
+              <article className="project-card" key={project.id}>
+                <h2>{project.title}</h2>
+                <p>Автор: {userNames.get(project.creator_id) ?? "—"}</p>
+                <p>Статус: {project.status}</p>
 
-              <button type="button" onClick={() => handleDeleteProject(project)}>
-                Удалить
-              </button>
-            </article>
-          ))}
-        </div>
-      </section>
+                <button
+                  type="button"
+                  onClick={() => handleDeleteProject(project)}
+                >
+                  Удалить
+                </button>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
 
-      <NotificationLog />
+      {activeTab === "log" && <NotificationLog />}
     </section>
   );
 }
