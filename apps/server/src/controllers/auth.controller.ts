@@ -7,6 +7,7 @@ import {
   refreshAccessToken,
   registerUser,
 } from "../services/auth.service.js";
+import { getAuthUserId } from "../utils/request.js";
 
 export async function registerController(
   req: Request,
@@ -72,16 +73,7 @@ export async function meController(
   next: NextFunction
 ) {
   try {
-    const userId = req.user?.userId;
-
-    if (!userId) {
-      res.status(401).json({
-        message: "Unauthorized",
-      });
-      return;
-    }
-
-    const user = await getCurrentUser(userId);
+    const user = await getCurrentUser(getAuthUserId(req));
 
     res.status(200).json({ user });
   } catch (error) {
