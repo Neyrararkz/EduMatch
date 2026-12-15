@@ -10,15 +10,9 @@ import {
 } from "../shared/api/notifications";
 import { getProjects } from "../shared/api/projects";
 import { getMySkills } from "../shared/api/skills";
-import type { Project } from "../shared/types/project";
+import { projectStatusLabels, type Project } from "../shared/types/project";
 import type { UserSkill } from "../shared/types/skill";
 
-const statusLabels: Record<string, string> = {
-  open: "Открыт",
-  in_progress: "В работе",
-  completed: "Завершён",
-  closed: "Закрыт",
-};
 
 function formatDate(date: string | null) {
   if (!date) return "Не указан";
@@ -226,7 +220,7 @@ export function ProjectsPage() {
           </div>
 
           <span className="project-status-badge">
-            {statusLabels[project.status] ?? project.status}
+            {projectStatusLabels[project.status] ?? project.status}
           </span>
         </div>
 

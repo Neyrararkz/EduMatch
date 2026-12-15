@@ -4,7 +4,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../../app/AuthProvider";
 import { getMyApplications, submitApplication } from "../../shared/api/applications";
 import { deleteProject } from "../../shared/api/projects";
-import type { Project } from "../../shared/types/project";
+import { projectStatusLabels, type Project } from "../../shared/types/project";
 import { UserAvatar } from "../../shared/ui/UserAvatar";
 import { ProjectFormModal } from "./ProjectFormModal";
 import { ProjectChat } from "./ProjectChat";
@@ -20,12 +20,6 @@ type ProjectDetailsModalProps = {
   onProjectDeleted: (projectId: string) => void;
 };
 
-const statusLabels: Record<string, string> = {
-  open: "Открыт",
-  in_progress: "В работе",
-  completed: "Завершён",
-  closed: "Закрыт",
-};
 
 function formatDate(date: string | null) {
   if (!date) return "Не указан";
@@ -196,7 +190,7 @@ export function ProjectDetailsModal({
         <p>{currentProject.description}</p>
 
         <div className="project-info">
-          <p>Статус: {statusLabels[currentProject.status] ?? currentProject.status}</p>
+          <p>Статус: {projectStatusLabels[currentProject.status] ?? currentProject.status}</p>
           <p>Дедлайн: {formatDate(currentProject.deadline)}</p>
           <p>Создан: {formatDate(currentProject.created_at)}</p>
           <p>Участников: {currentProject.members.length}</p>

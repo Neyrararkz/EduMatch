@@ -6,7 +6,7 @@ import { NotificationLog } from "../features/curator/NotificationLog";
 import { deleteProject, getProjects } from "../shared/api/projects";
 import { getUsers, updateUserRole } from "../shared/api/users";
 import { roleLabels, type User, type UserRole } from "../shared/types/auth";
-import type { Project } from "../shared/types/project";
+import { projectStatusLabels, type Project } from "../shared/types/project";
 import { UserAvatar } from "../shared/ui/UserAvatar";
 
 const allRoles = Object.keys(roleLabels) as UserRole[];
@@ -215,7 +215,7 @@ export function CuratorPage() {
               <article className="project-card" key={project.id}>
                 <h2>{project.title}</h2>
                 <p>Автор: {userNames.get(project.creator_id) ?? "—"}</p>
-                <p>Статус: {project.status}</p>
+                <p>Статус: {projectStatusLabels[project.status] ?? project.status}</p>
 
                 <button
                   type="button"

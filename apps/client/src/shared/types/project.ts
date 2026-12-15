@@ -59,3 +59,10 @@ export type UpdateProjectInput = {
   deadline?: string;
   requiredSkillIds?: string[];
 };
+// Подписи статусов проекта (одна карта на весь клиент)
+export const projectStatusLabels: Record<string, string> = {
+  open: "Открыт",
+  in_progress: "В работе",
+  completed: "Завершён",
+  closed: "Закрыт",
+};
