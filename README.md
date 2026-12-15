@@ -1,364 +1,296 @@
 # EduMatch
 
-Full-stack web-платформа для поиска студенческих проектов, тиммейтов и командной работы.
-Сервис помогает студентам создавать проекты, находить участников по навыкам, подавать заявки в команды и общаться в проектных чатах.
+Full-stack веб-платформа для поиска студенческих проектов, тиммейтов и командной работы.
+Студенты создают проекты, находят участников по навыкам, подают заявки и общаются в проектных чатах.
+Сверх этого в проекте два модуля:
+
+- **«Умный подбор и сборка команд»** — ранжирование кандидатов в процентах с причинами, 3 варианта команды, приглашения и peer review, после которого навыки становятся подтверждёнными.
+- **«Telegram-бот приглашений и уведомлений»** ([@EduMatchTeamBot](https://t.me/EduMatchTeamBot)) — привязка аккаунта, приглашения с кнопками «Принять» / «Отклонить», команды, плановые напоминания, журнал доставки с повторной отправкой.
 
 ## Деплой
 
-| Компонент | Платформа       | Ссылка                                            |
-| --------- | --------------- | ------------------------------------------------- |
-| Frontend  | Vercel          | [Открыть сайт](https://edumatch-tawny.vercel.app) |
-| Backend   | Render          | [API](https://edumatch-bilh.onrender.com)         |
-| Database  | Neon PostgreSQL | Cloud database                                    |
-| Redis     | Upstash Redis   | Cloud Redis                                       |
+| Компонент | Платформа       | Ссылка                                                        |
+| --------- | --------------- | ------------------------------------------------------------- |
+| Frontend  | Vercel          | [edumatch-projects.vercel.app](https://edumatch-projects.vercel.app) |
+| Backend   | Render          | [edumatch-bilh.onrender.com](https://edumatch-bilh.onrender.com/api/health) |
+| Database  | Neon PostgreSQL | облачная БД                                                   |
+| Redis     | Upstash Redis   | refresh-сессии, одноразовые коды Telegram, защита от повторных напоминаний |
+| Cron      | cron-job.org    | раз в час вызывает `POST /api/cron/reminders`                 |
 
-Backend health check:
+Проверка, что сервер жив: `https://edumatch-bilh.onrender.com/api/health`.
 
-```txt
-https://edumatch-bilh.onrender.com/api/health
-```
+### Как проект переживает падение и перезагрузку
 
-> Backend размещён на бесплатном тарифе Render, поэтому после периода неактивности первый запрос может выполняться дольше обычного.
-
+- **Render** сам перезапускает процесс, если он упал, и поднимает его после перезагрузки своей машины. Каждый пуш в `main` пересобирает и перезапускает сервис.
+- Все данные лежат во внешних сервисах (Neon, Upstash), поэтому перезапуск сервера ничего не теряет.
+- Бесплатный Render засыпает после ~15 минут без запросов. Первый запрос его будит (до ~1 минуты). Поэтому:
+  - Telegram-бот работает через **webhook**, а не long polling: сообщение пользователя само будит сервер;
+  - напоминания запускает **внешний планировщик** cron-job.org, а не таймер внутри сервера.
+- Webhook бота заново регистрируется при каждом старте сервера.
 
 ## Стек
 
-| Слой          | Технологии                                     |
-| ------------- | ---------------------------------------------- |
-| Frontend      | React, Vite, TypeScript, React Router, CSS     |
-| Backend       | Node.js, Express, TypeScript, JWT, bcrypt, Zod |
-| Database      | PostgreSQL                                     |
-| Cache / infra | Redis                                          |
-| Realtime      | WebSocket                                      |
-| API testing   | Postman                                        |
-| Design / Docs | Figma                                          |
+| Слой     | Технологии                                                     |
+| -------- | -------------------------------------------------------------- |
+| Frontend | React, Vite, TypeScript, React Router, CSS                     |
+| Backend  | Node.js, Express 5, TypeScript, JWT + refresh token, bcrypt, Zod |
+| Database | PostgreSQL (SQL-скрипты: схема, миграции, seed)                |
+| Infra    | Redis, WebSocket (чат), Telegram Bot API (без сторонних библиотек) |
+| Тесты    | встроенный `node:test` через `tsx`                             |
 
-## Быстрый старт
+Монорепозиторий на pnpm: `apps/client`, `apps/server`, `database/`, `docs/`.
 
-### 1. PostgreSQL
+## Роли пользователей
 
-Создать базу данных:
+| Роль              | Что может                                                                   |
+| ----------------- | --------------------------------------------------------------------------- |
+| Студент (student) | профиль, навыки, заявки и приглашения, чат, peer review                    |
+| Автор (author)    | всё, что студент, плюс создание проектов, роли проекта, подбор и приглашения |
+| Куратор (curator) | модератор: меняет роли пользователей, удаляет проекты, видит журнал уведомлений и повторяет отправку |
 
-```sql
-CREATE DATABASE edumatch;
-```
+Роль при регистрации — студент или автор. Куратора назначает только куратор. Права проверяются на сервере (`requireRole`), проверка в интерфейсе только скрывает кнопки.
 
-Выполнить SQL-скрипт:
+## Модуль «Умный подбор и сборка команд»
 
-```txt
-database/schema.sql
-```
+- **Навыки 1–5** с подтверждением (evidence: GitHub, портфолио, сертификат). Пометку `verified` ставит только peer review. Если студент сам поднимает уровень, пометка снимается.
+- **Роли проекта**: требуемые навыки, минимальный уровень, вес навыка (1–3), часы в неделю.
+- **Оценка кандидата**: `score = 0.6·S_skills + 0.2·S_time + 0.2·S_reliability`
+  - неподтверждённый навык считается с коэффициентом **0.6**;
+  - надёжность берётся из средней оценки peer review, у новичка — **0.6**;
+  - отсекаются кандидаты со score < **40** и те, у кого **≥ 2** активных проекта;
+  - для каждого кандидата показаны причины (каких навыков не хватает, хватает ли часов).
+- **3 варианта команды** без повторов людей, оценка команды: `teamScore = 0.7·среднее + 0.3·минимум`. Если роль закрыть некем, выводится сообщение.
+- **Приглашения**: автор приглашает на роль, студент принимает на сайте или в Telegram. Принятый участник закрепляется за ролью, и роль пропадает из подбора.
+- **Peer review**: только в завершённом проекте, только своей команде, не себе и один раз. После оценки навыки роли становятся `verified`. При первой оценке со средним ≥ 4 уровень растёт на 1 (максимум 5). Результат подбора в других проектах меняется.
 
-При необходимости можно добавить демонстрационные данные:
+Код: `apps/server/src/teamBuilder`, `utils/teamRules.ts`. Консольное демо: `pnpm demo:team`.
 
-```txt
-database/seed_demo.sql
-```
+## Модуль «Telegram-бот»
 
-### 2. Redis
+- **Привязка**: «Профиль → Подключить Telegram» выдаёт одноразовую ссылку (код в Redis, 10 минут, удаляется при использовании).
+- **Приглашение** приходит в бот с кнопками «Принять» / «Отклонить». Статус меняется на сайте, автор проекта получает уведомление.
+- **Команды**: `/projects` — мои проекты, `/invites` — приглашения без ответа, `/on` и `/off` — включить или выключить уведомления.
+- **Напоминания** (cron раз в час): дедлайн проекта через 3 дня или меньше, приглашение без ответа дольше 24 часов. Одно и то же напоминание приходит не чаще раза в ~20 часов (метка в Redis).
+- **Журнал уведомлений** (Панель куратора → Журнал уведомлений): кому, что, статус (доставлено / ошибка / пропущено и причина), число попыток, кнопка «Отправить повторно». Неудачные отправки повторяются автоматически, до 3 попыток.
+- Webhook и cron защищены секретами в заголовках. Секреты сравниваются через `timingSafeEqual`.
 
-Redis используется как инфраструктурный сервис проекта.
+## Сценарий демо
 
-Для локального запуска можно использовать локальный Redis или облачный Redis, например Upstash.
+Все демо-аккаунты: пароль **`Demo12345!`**.
 
-### 3. Backend
+| Аккаунт                   | Роль    | Зачем                                      |
+| ------------------------- | ------- | ------------------------------------------ |
+| `curator@edumatch.demo`   | куратор | роли пользователей, модерация, журнал      |
+| `alina@edumatch.demo`     | автор   | автор проекта «Сервис аренды»              |
+| `student01…24@edumatch.demo` | студенты | кандидаты с навыками разного уровня     |
 
-Перейти в папку сервера:
+1. **Роли.** Войти под `curator@edumatch.demo` → «Панель куратора»: поиск и фильтр пользователей, смена роли, удаление проекта. Попытка открыть `/curator` под студентом перекидывает на проекты, а API отвечает 403.
+2. **Проекты (CRUD, поиск, фильтры).** Под `alina@edumatch.demo` создать проект, отредактировать его, найти через поиск и фильтры.
+3. **Навыки.** В профиле поставить навыку уровень 1–5 и подтверждение (ссылка на GitHub). Без ссылки или с уровнем 7 сервер отвечает 400 (Zod).
+4. **Подбор.** «Сервис аренды» → «Роли и подбор команды»: кандидаты в процентах с причинами, подтверждённые навыки выше неподтверждённых, 3 варианта команды. Добавить роль с навыком, который никому не по силам, и показать сообщение «роль не закрыть».
+5. **Приглашение через бот.** Студент привязывает Telegram в профиле. Автор нажимает «Пригласить», в Telegram приходит сообщение с кнопками → «Принять». На сайте статус меняется, участник появляется в команде, автору приходит уведомление. Показать `/invites`, `/off` и `/on`.
+6. **Peer review.** Автор нажимает «Завершить проект». Участник оценивает товарища: себя и чужую команду оценить нельзя, второй раз тоже. У оценённого навыки становятся подтверждёнными, и в подборе другого проекта его процент растёт.
+7. **Напоминания и журнал.** Под куратором: «Журнал уведомлений», фильтр по статусу «Пропущено» показывает причину («Telegram не подключён»). Затем «Отправить повторно» — после подключения Telegram статус становится «Доставлено». На cron-job.org «Test run» возвращает число отправленных напоминаний.
+8. **Тесты.** `pnpm test` в корне.
+9. **Адаптив.** Открыть сайт на телефоне: меню, карточки, вкладки куратора.
 
-```bash
-cd apps/server
-```
+## Быстрый старт (локально)
 
-Установить зависимости:
-
-```bash
-pnpm install
-```
-
-Создать `.env`:
-
-```txt
-PORT=3000
-NODE_ENV=development
-CLIENT_URL=http://localhost:5173
-
-DATABASE_URL=your_postgresql_url
-REDIS_URL=your_redis_url
-
-JWT_ACCESS_SECRET=your_access_secret
-JWT_REFRESH_SECRET=your_refresh_secret
-JWT_ACCESS_EXPIRES_IN=15m
-JWT_REFRESH_EXPIRES_IN=30d
-```
-
-Запустить backend:
-
-```bash
-pnpm dev
-```
-
-API:
-
-```txt
-http://localhost:3000/api
-```
-
-WebSocket:
-
-```txt
-ws://localhost:3000/ws
-```
-
-### 4. Frontend
-
-Перейти в папку клиента:
-
-```bash
-cd apps/client
-```
-
-Установить зависимости:
+Нужны Node.js 20+, pnpm 11, PostgreSQL и Redis (локальный или Upstash).
 
 ```bash
 pnpm install
 ```
 
-Создать `.env`:
+### 1. База данных
+
+Выполнить SQL-скрипты строго по порядку:
+
+```txt
+database/schema.sql                    # таблицы
+database/seed_demo.sql                 # базовые демо-данные
+database/migration_team_builder.sql    # навыки 1–5, роли проекта, приглашения, peer review
+database/seed_team_builder.sql         # 24 студента и проекты 801–803 для подбора
+database/migration_user_roles.sql      # роли student / author / curator + демо-куратор
+database/migration_invites_reviews.sql # закрепление участника за ролью
+database/migration_telegram.sql        # привязка Telegram и журнал уведомлений
+```
+
+### 2. Переменные окружения
+
+`apps/server/.env` (образец — `apps/server/.env.example`; настоящие значения в репозиторий не попадают):
+
+| Переменная                 | Обязательна | Описание                                                      |
+| -------------------------- | ----------- | ------------------------------------------------------------- |
+| `DATABASE_URL`             | да          | строка подключения PostgreSQL                                 |
+| `REDIS_URL`                | да          | строка подключения Redis                                      |
+| `JWT_ACCESS_SECRET`        | да          | секрет access-токена                                          |
+| `JWT_REFRESH_SECRET`       | да          | секрет refresh-токена                                         |
+| `JWT_ACCESS_EXPIRES_IN`    | нет         | срок access-токена, по умолчанию `15m`                        |
+| `JWT_REFRESH_EXPIRES_IN`   | нет         | срок refresh-токена, по умолчанию `7d`                        |
+| `CLIENT_URL`               | нет         | адрес сайта (CORS и ссылки в боте), по умолчанию `http://localhost:5173` |
+| `PORT`, `NODE_ENV`         | нет         | `3000`, `development`                                         |
+| `TELEGRAM_BOT_TOKEN`       | нет         | токен от @BotFather; без него бот выключен, остальное работает |
+| `TELEGRAM_WEBHOOK_SECRET`  | нет         | секрет заголовка webhook                                      |
+| `PUBLIC_SERVER_URL`        | нет         | адрес сервера для webhook; на Render берётся `RENDER_EXTERNAL_URL` |
+| `CRON_SECRET`              | нет         | секрет заголовка `x-cron-secret`; без него `/api/cron/reminders` закрыт |
+
+`apps/client/.env`:
 
 ```txt
 VITE_API_URL=http://localhost:3000/api
-VITE_WS_URL=ws://localhost:3000/ws
 ```
 
-Запустить frontend:
+### 3. Запуск
 
 ```bash
-pnpm dev
+pnpm --filter server dev   # API: http://localhost:3000/api, чат: ws://localhost:3000/ws
+pnpm --filter client dev   # сайт: http://localhost:5173
 ```
 
-Сайт:
+### 4. Тесты и демо подбора
 
-```txt
-http://localhost:5173
+```bash
+pnpm test        # 34 unit-теста: формулы подбора, сборка команд, роли, навыки, peer review, бот, напоминания
+pnpm demo:team   # консольный подбор для проекта 801
 ```
 
-## Первый запуск
+## API
 
-После запуска frontend можно зарегистрировать пользователя через интерфейс.
+Все маршруты начинаются с `/api`. 🔒 — нужен заголовок `Authorization: Bearer <accessToken>`. Тело запросов и параметры проверяет Zod, при ошибке ответ 400.
 
-Демо-пользователи, если был выполнен demo seed:
+### Auth
 
-```txt
-alina@edumatch.demo
-Demo12345!
-```
+| Метод | Путь             | Доступ | Описание                         |
+| ----- | ---------------- | ------ | -------------------------------- |
+| POST  | `/auth/register` | все    | регистрация (роль student/author) |
+| POST  | `/auth/login`    | все    | вход, выдаёт access и refresh    |
+| POST  | `/auth/refresh`  | все    | новый access по refresh-токену   |
+| POST  | `/auth/logout`   | все    | выход, удаляет сессию            |
+| GET   | `/auth/me`       | 🔒     | текущий пользователь             |
 
-```txt
-mira@edumatch.demo
-Demo12345!
-```
+### Пользователи и навыки
 
-```txt
-arman@edumatch.demo
-Demo12345!
-```
+| Метод  | Путь                 | Доступ     | Описание                            |
+| ------ | -------------------- | ---------- | ----------------------------------- |
+| GET    | `/users`             | 🔒         | список пользователей                |
+| GET    | `/users/me`          | 🔒         | мой профиль                         |
+| PATCH  | `/users/me`          | 🔒         | изменить профиль и часы в неделю    |
+| DELETE | `/users/me`          | 🔒         | удалить аккаунт                     |
+| GET    | `/users/:id`         | 🔒         | профиль пользователя                |
+| PATCH  | `/users/:id/role`    | 🔒 куратор | сменить роль пользователя           |
+| GET    | `/users/me/skills`   | 🔒         | мои навыки                          |
+| PATCH  | `/users/me/skills`   | 🔒         | сохранить навыки (уровень 1–5, evidence) |
+| GET    | `/users/:id/skills`  | 🔒         | навыки пользователя                 |
+| GET    | `/skills`            | 🔒         | справочник навыков                  |
 
-## Функции по ТЗ
+### Проекты
 
-* Регистрация / вход / выход из системы
-* JWT + Refresh Token
-* Личный профиль студента
-* Загрузка аватарки
-* Описание «о себе», университет и курс
-* Навыки пользователя с уровнями владения
-* Просмотр профилей других пользователей
-* Поиск тиммейтов
-* Фильтрация тиммейтов по навыкам
-* Создание, редактирование и удаление проектов
-* Required skills / требуемый стек проекта
-* Дедлайн и статус проекта
-* Глобальный поиск проектов по названию, описанию и навыкам
-* Рекомендуемые проекты на основе навыков пользователя
-* Скрытие проектов, где пользователь уже участвует
-* Подача заявки в проект
-* Входящие и исходящие заявки
-* Принятие и отклонение заявок
-* Автоматическое добавление участника после принятия заявки
-* Страница проекта с полной информацией
-* Список участников проекта
-* Загрузка файлов проекта
-* WebSocket-чат внутри проекта
-* История сообщений в чате
-* Уведомления о новых заявках
-* Уведомления о непрочитанных сообщениях
-* Dark UI в минималистичном стиле
+| Метод  | Путь                    | Доступ                 | Описание                          |
+| ------ | ----------------------- | ---------------------- | --------------------------------- |
+| GET    | `/projects`             | 🔒                     | список (поиск и фильтры — на клиенте) |
+| GET    | `/projects/my`          | 🔒                     | мои проекты                       |
+| POST   | `/projects`             | 🔒 автор, куратор      | создать проект                    |
+| GET    | `/projects/:id`         | 🔒                     | проект с участниками              |
+| PATCH  | `/projects/:id`         | 🔒 автор проекта       | изменить (в том числе завершить) |
+| DELETE | `/projects/:id`         | 🔒 автор проекта, куратор | удалить                        |
+| GET    | `/projects/:id/messages`| 🔒 участник            | история чата                      |
 
-## Структура проекта
+### Подбор команды, приглашения, peer review
+
+| Метод  | Путь                                   | Доступ            | Описание                                  |
+| ------ | -------------------------------------- | ----------------- | ----------------------------------------- |
+| GET    | `/projects/:id/roles`                  | 🔒                | роли проекта с требуемыми навыками        |
+| POST   | `/projects/:id/roles`                  | 🔒 автор, куратор | добавить роль                             |
+| DELETE | `/projects/:id/roles/:roleId`          | 🔒 автор, куратор | удалить роль                              |
+| GET    | `/projects/:id/matching`               | 🔒 автор, куратор | рейтинг кандидатов и 3 варианта команды   |
+| POST   | `/projects/:id/roles/:roleId/invites`  | 🔒 автор, куратор | пригласить на роль (уходит и в Telegram)  |
+| GET    | `/projects/:id/invites`                | 🔒 автор, куратор | приглашения проекта                       |
+| GET    | `/invites/my`                          | 🔒                | мои приглашения                           |
+| PATCH  | `/invites/:inviteId`                   | 🔒 приглашённый   | `{ "action": "accept" \| "reject" }`      |
+| GET    | `/projects/:id/reviews`                | 🔒                | кого я ещё могу оценить                   |
+| POST   | `/projects/:id/reviews`                | 🔒 участник       | оценка участника (4 критерия, 1–5)        |
+
+### Заявки (студент сам просится в проект)
+
+| Метод | Путь                           | Доступ          | Описание            |
+| ----- | ------------------------------ | --------------- | ------------------- |
+| POST  | `/projects/:id/applications`   | 🔒              | подать заявку       |
+| GET   | `/applications/me`             | 🔒              | мои заявки          |
+| GET   | `/applications/incoming`       | 🔒              | заявки в мои проекты |
+| PATCH | `/applications/:id/accept`     | 🔒 автор проекта | принять             |
+| PATCH | `/applications/:id/reject`     | 🔒 автор проекта | отклонить           |
+
+### Уведомления, Telegram, cron
+
+| Метод  | Путь                                  | Доступ                         | Описание                                    |
+| ------ | ------------------------------------- | ------------------------------ | ------------------------------------------- |
+| GET    | `/notifications/summary`              | 🔒                             | счётчики: заявки, приглашения, сообщения   |
+| POST   | `/notifications/projects/:id/read`    | 🔒                             | отметить чат прочитанным                    |
+| GET    | `/notifications/log`                  | 🔒 куратор                     | журнал Telegram (`?status=&type=&search=`)  |
+| POST   | `/notifications/log/:id/retry`        | 🔒 куратор                     | отправить повторно                          |
+| POST   | `/telegram/link`                      | 🔒                             | одноразовая ссылка для привязки             |
+| DELETE | `/telegram/link`                      | 🔒                             | отвязать Telegram                           |
+| POST   | `/telegram/webhook`                   | Telegram, заголовок-секрет     | входящие сообщения и нажатия кнопок         |
+| POST   | `/cron/reminders`                     | cron-job.org, `x-cron-secret`  | напоминания и автоповтор                    |
+| GET    | `/health`                             | все                            | проверка, что сервер жив                    |
+
+### WebSocket-чат
+
+`ws://localhost:3000/ws?projectId={projectId}&token={accessToken}`, сообщение: `{ "type": "message", "content": "Текст" }`.
+
+## Структура
 
 ```txt
 EduMatch/
 ├── apps/
-│   ├── client/          # React + Vite + TypeScript
-│   └── server/          # Node.js + Express + TypeScript
-├── database/            # SQL schema, demo seed
-├── docs/                # ERD, User Flow, Figma, screenshots
-├── package.json
-└── README.md
+│   ├── client/src/
+│   │   ├── app/          # AuthProvider, защищённые маршруты
+│   │   ├── components/   # Layout (меню)
+│   │   ├── features/     # проекты и чат, команда, Telegram, журнал куратора
+│   │   ├── pages/        # страницы
+│   │   └── shared/       # API-клиенты, типы, UI
+│   └── server/src/
+│       ├── routes/       # маршруты → controllers → services → repositories
+│       ├── controllers/  # разбор запроса и ответ
+│       ├── services/     # бизнес-логика
+│       ├── repositories/ # SQL-запросы к PostgreSQL
+│       ├── validators/   # Zod-схемы
+│       ├── middlewares/  # auth, requireRole, validate
+│       ├── teamBuilder/  # формулы подбора и сборка команд
+│       ├── telegram/     # Bot API и разбор команд
+│       ├── utils/        # общие хелперы и правила (с тестами *.test.ts)
+│       └── websocket/    # сервер чата
+├── database/             # схема, миграции, seed
+└── docs/                 # ERD, User Flow, Figma, скриншоты
 ```
 
-## Backend структура
+## Roadmap
 
-```txt
-apps/server/src/
-├── config/              # database, redis, env
-├── controllers/         # обработчики HTTP-запросов
-├── middlewares/         # auth, validation
-├── repositories/        # работа с PostgreSQL
-├── routes/              # REST API routes
-├── services/            # бизнес-логика
-├── utils/               # JWT, errors
-├── validators/          # Zod-схемы
-├── websocket/           # WebSocket chat server
-├── app.ts
-└── index.ts
-```
+**Сделано**
+- [x] Базовая платформа: профили, проекты, заявки, WebSocket-чат, уведомления о сообщениях
+- [x] Роли student / author / curator и панель куратора
+- [x] Навыки 1–5 с evidence и подтверждением
+- [x] Роли проекта, ранжирование кандидатов, 3 варианта команды
+- [x] Приглашения, завершение проекта, peer review с пересчётом навыков
+- [x] Telegram-бот: привязка, приглашения с кнопками, команды
+- [x] Напоминания по cron, журнал уведомлений с повторной отправкой
+- [x] 34 unit-теста одной командой
 
-## Frontend структура
-
-```txt
-apps/client/src/
-├── app/                 # AuthProvider, protected routes
-├── components/          # layout components
-├── features/            # project modal, chat, forms
-├── pages/               # pages
-├── shared/
-│   ├── api/             # API clients
-│   ├── types/           # TypeScript types
-│   └── ui/              # reusable UI
-├── App.tsx
-└── index.css
-```
-
-## Основные API endpoints
-
-### Auth
-
-```txt
-POST /api/auth/register
-POST /api/auth/login
-POST /api/auth/refresh
-POST /api/auth/logout
-GET  /api/auth/me
-```
-
-### Users
-
-```txt
-GET    /api/users
-GET    /api/users/me
-GET    /api/users/:id
-PATCH  /api/users/me
-DELETE /api/users/me
-GET    /api/users/me/skills
-PATCH  /api/users/me/skills
-GET    /api/users/:id/skills
-```
-
-### Skills
-
-```txt
-GET /api/skills
-```
-
-### Projects
-
-```txt
-GET    /api/projects
-GET    /api/projects/my
-POST   /api/projects
-GET    /api/projects/:id
-PATCH  /api/projects/:id
-DELETE /api/projects/:id
-GET    /api/projects/:id/messages
-```
-
-### Applications
-
-```txt
-POST  /api/projects/:id/applications
-GET   /api/applications/me
-GET   /api/applications/incoming
-PATCH /api/applications/:id/accept
-PATCH /api/applications/:id/reject
-```
-
-### Notifications
-
-```txt
-GET  /api/notifications/summary
-POST /api/notifications/projects/:id/read
-```
-
-## База данных
-
-PostgreSQL хранит основные сущности проекта:
-
-```txt
-users
-refresh_tokens
-skills
-user_skills
-projects
-project_required_skills
-project_members
-project_applications
-project_chats
-messages
-project_files
-project_chat_reads
-```
-
-Основные связи:
-
-```txt
-users → projects
-users → user_skills
-projects → project_required_skills
-projects → project_members
-projects → project_applications
-projects → project_chats
-project_chats → messages
-projects → project_files
-users + projects → project_chat_reads
-```
-
-## WebSocket
-
-WebSocket используется для real-time чата внутри проекта.
-
-Подключение:
-
-```txt
-ws://localhost:3000/ws?projectId={projectId}&token={accessToken}
-```
-
-Сообщение отправляется в формате:
-
-```json
-{
-  "type": "message",
-  "content": "Текст сообщения"
-}
-```
+**Дальше**
+- [ ] Заявки студентов на конкретную роль проекта (сейчас заявка подаётся в проект целиком)
+- [ ] Уведомления в боте о новых заявках и сообщениях чата
+- [ ] Интеграционные тесты API на отдельной тестовой БД
+- [ ] Платный тариф Render без засыпания или VPS
+- [ ] Загрузка файлов evidence, а не только ссылок
 
 ## Документация
 
-* [ERD](docs/ERD.png)
-* [User Flow](docs/User-Flow.png)
-* [Competitor Analysis](docs/Competitor-Analysis.png)
-* [Figma](docs/figma-link.md)
-* [SQL schema](database/schema.sql)
-* [Demo seed](database/seed_demo.sql)
+- [ERD](docs/ERD.png)
+- [User Flow](docs/User-Flow.png)
+- [Competitor Analysis](docs/Competitor-Analysis.png)
+- [Figma](docs/figma-link.md)
+- [SQL-схема](database/schema.sql)
 
 ## Скриншоты
 
@@ -405,4 +337,3 @@ ws://localhost:3000/ws?projectId={projectId}&token={accessToken}
 ### Register
 
 ![Register](docs/Screenshots/Register.PNG)
-
