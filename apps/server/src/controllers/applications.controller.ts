@@ -7,34 +7,15 @@ import {
   rejectProjectApplication,
   submitProjectApplication,
 } from "../services/applications.service.js";
-import { AppError } from "../utils/app-error.js";
+import { getAuthUserId, getRequiredParam } from "../utils/request.js";
 
-function getRequiredUserId(userId: string | undefined): string {
-  if (!userId) {
-    throw new AppError(401, "Unauthorized");
-  }
-
-  return userId;
-}
-
-function getStringParam(value: unknown, name: string): string {
-  if (typeof value !== "string") {
-    throw new AppError(400, `${name} is required`);
-  }
-
-  return value;
-}
-
-export const createProjectApplicationController: RequestHandler = async (
-  req,
-  res,
-  next
-) => {
+export const createProjectApplicationController: RequestHandler = async (req, res, next) => {
   try {
-    const userId = getRequiredUserId(req.user?.userId);
-    const projectId = getStringParam(req.params.id, "Project id");
-
-    const application = await submitProjectApplication(projectId, userId, req.body);
+    const application = await submitProjectApplication(
+      getRequiredParam(req, "id"),
+      getAuthUserId(req),
+      req.body
+    );
 
     res.status(201).json({ application });
   } catch (error) {
@@ -42,15 +23,9 @@ export const createProjectApplicationController: RequestHandler = async (
   }
 };
 
-export const getMyApplicationsController: RequestHandler = async (
-  req,
-  res,
-  next
-) => {
+export const getMyApplicationsController: RequestHandler = async (req, res, next) => {
   try {
-    const userId = getRequiredUserId(req.user?.userId);
-
-    const applications = await getMyProjectApplications(userId);
+    const applications = await getMyProjectApplications(getAuthUserId(req));
 
     res.status(200).json({ applications });
   } catch (error) {
@@ -58,15 +33,9 @@ export const getMyApplicationsController: RequestHandler = async (
   }
 };
 
-export const getIncomingApplicationsController: RequestHandler = async (
-  req,
-  res,
-  next
-) => {
+export const getIncomingApplicationsController: RequestHandler = async (req, res, next) => {
   try {
-    const userId = getRequiredUserId(req.user?.userId);
-
-    const applications = await getIncomingProjectApplications(userId);
+    const applications = await getIncomingProjectApplications(getAuthUserId(req));
 
     res.status(200).json({ applications });
   } catch (error) {
@@ -74,16 +43,12 @@ export const getIncomingApplicationsController: RequestHandler = async (
   }
 };
 
-export const acceptApplicationController: RequestHandler = async (
-  req,
-  res,
-  next
-) => {
+export const acceptApplicationController: RequestHandler = async (req, res, next) => {
   try {
-    const userId = getRequiredUserId(req.user?.userId);
-    const applicationId = getStringParam(req.params.id, "Application id");
-
-    const application = await acceptProjectApplication(applicationId, userId);
+    const application = await acceptProjectApplication(
+      getRequiredParam(req, "id"),
+      getAuthUserId(req)
+    );
 
     res.status(200).json({ application });
   } catch (error) {
@@ -91,16 +56,12 @@ export const acceptApplicationController: RequestHandler = async (
   }
 };
 
-export const rejectApplicationController: RequestHandler = async (
-  req,
-  res,
-  next
-) => {
+export const rejectApplicationController: RequestHandler = async (req, res, next) => {
   try {
-    const userId = getRequiredUserId(req.user?.userId);
-    const applicationId = getStringParam(req.params.id, "Application id");
-
-    const application = await rejectProjectApplication(applicationId, userId);
+    const application = await rejectProjectApplication(
+      getRequiredParam(req, "id"),
+      getAuthUserId(req)
+    );
 
     res.status(200).json({ application });
   } catch (error) {

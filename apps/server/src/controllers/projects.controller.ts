@@ -8,14 +8,7 @@ import {
   getProjects,
   updateProjectForUser,
 } from "../services/projects.service.js";
-
-function getRequiredUserId(req: Parameters<RequestHandler>[0]): string | null {
-  return req.user?.userId ?? null;
-}
-
-function getStringParam(value: unknown): string | null {
-  return typeof value === "string" ? value : null;
-}
+import { getAuthUserId, getRequiredParam } from "../utils/request.js";
 
 export const getProjectsController: RequestHandler = async (_req, res, next) => {
   try {
@@ -27,20 +20,9 @@ export const getProjectsController: RequestHandler = async (_req, res, next) => 
   }
 };
 
-export const getMyProjectsController: RequestHandler = async (
-  req,
-  res,
-  next
-) => {
+export const getMyProjectsController: RequestHandler = async (req, res, next) => {
   try {
-    const userId = getRequiredUserId(req);
-
-    if (!userId) {
-      res.status(401).json({ message: "Unauthorized" });
-      return;
-    }
-
-    const projects = await getMyProjects(userId);
+    const projects = await getMyProjects(getAuthUserId(req));
 
     res.status(200).json({ projects });
   } catch (error) {
@@ -48,20 +30,9 @@ export const getMyProjectsController: RequestHandler = async (
   }
 };
 
-export const getProjectByIdController: RequestHandler = async (
-  req,
-  res,
-  next
-) => {
+export const getProjectByIdController: RequestHandler = async (req, res, next) => {
   try {
-    const projectId = getStringParam(req.params.id);
-
-    if (!projectId) {
-      res.status(400).json({ message: "Project id is required" });
-      return;
-    }
-
-    const project = await getProject(projectId);
+    const project = await getProject(getRequiredParam(req, "id"));
 
     res.status(200).json({ project });
   } catch (error) {
@@ -69,20 +40,9 @@ export const getProjectByIdController: RequestHandler = async (
   }
 };
 
-export const createProjectController: RequestHandler = async (
-  req,
-  res,
-  next
-) => {
+export const createProjectController: RequestHandler = async (req, res, next) => {
   try {
-    const userId = getRequiredUserId(req);
-
-    if (!userId) {
-      res.status(401).json({ message: "Unauthorized" });
-      return;
-    }
-
-    const project = await createProjectForUser(userId, req.body);
+    const project = await createProjectForUser(getAuthUserId(req), req.body);
 
     res.status(201).json({ project });
   } catch (error) {
@@ -90,26 +50,13 @@ export const createProjectController: RequestHandler = async (
   }
 };
 
-export const updateProjectController: RequestHandler = async (
-  req,
-  res,
-  next
-) => {
+export const updateProjectController: RequestHandler = async (req, res, next) => {
   try {
-    const userId = getRequiredUserId(req);
-    const projectId = getStringParam(req.params.id);
-
-    if (!userId) {
-      res.status(401).json({ message: "Unauthorized" });
-      return;
-    }
-
-    if (!projectId) {
-      res.status(400).json({ message: "Project id is required" });
-      return;
-    }
-
-    const project = await updateProjectForUser(projectId, userId, req.body);
+    const project = await updateProjectForUser(
+      getRequiredParam(req, "id"),
+      getAuthUserId(req),
+      req.body
+    );
 
     res.status(200).json({ project });
   } catch (error) {
@@ -117,26 +64,9 @@ export const updateProjectController: RequestHandler = async (
   }
 };
 
-export const deleteProjectController: RequestHandler = async (
-  req,
-  res,
-  next
-) => {
+export const deleteProjectController: RequestHandler = async (req, res, next) => {
   try {
-    const userId = getRequiredUserId(req);
-    const projectId = getStringParam(req.params.id);
-
-    if (!userId) {
-      res.status(401).json({ message: "Unauthorized" });
-      return;
-    }
-
-    if (!projectId) {
-      res.status(400).json({ message: "Project id is required" });
-      return;
-    }
-
-    await deleteProjectForUser(projectId, userId);
+    await deleteProjectForUser(getRequiredParam(req, "id"), getAuthUserId(req));
 
     res.status(200).json({
       message: "Project deleted successfully",

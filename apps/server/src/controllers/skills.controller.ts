@@ -5,10 +5,7 @@ import {
   getSkillsByUserId,
   updateSkillsForUser,
 } from "../services/skills.service.js";
-
-function getStringParam(value: unknown): string | null {
-  return typeof value === "string" ? value : null;
-}
+import { getAuthUserId, getRequiredParam } from "../utils/request.js";
 
 export const getSkillsController: RequestHandler = async (_req, res, next) => {
   try {
@@ -20,20 +17,9 @@ export const getSkillsController: RequestHandler = async (_req, res, next) => {
   }
 };
 
-export const getMySkillsController: RequestHandler = async (
-  req,
-  res,
-  next
-) => {
+export const getMySkillsController: RequestHandler = async (req, res, next) => {
   try {
-    const userId = req.user?.userId;
-
-    if (!userId) {
-      res.status(401).json({ message: "Unauthorized" });
-      return;
-    }
-
-    const skills = await getSkillsByUserId(userId);
+    const skills = await getSkillsByUserId(getAuthUserId(req));
 
     res.status(200).json({ skills });
   } catch (error) {
@@ -41,20 +27,9 @@ export const getMySkillsController: RequestHandler = async (
   }
 };
 
-export const updateMySkillsController: RequestHandler = async (
-  req,
-  res,
-  next
-) => {
+export const updateMySkillsController: RequestHandler = async (req, res, next) => {
   try {
-    const userId = req.user?.userId;
-
-    if (!userId) {
-      res.status(401).json({ message: "Unauthorized" });
-      return;
-    }
-
-    const skills = await updateSkillsForUser(userId, req.body);
+    const skills = await updateSkillsForUser(getAuthUserId(req), req.body);
 
     res.status(200).json({ skills });
   } catch (error) {
@@ -62,20 +37,9 @@ export const updateMySkillsController: RequestHandler = async (
   }
 };
 
-export const getUserSkillsController: RequestHandler = async (
-  req,
-  res,
-  next
-) => {
+export const getUserSkillsController: RequestHandler = async (req, res, next) => {
   try {
-    const userId = getStringParam(req.params.id);
-
-    if (!userId) {
-      res.status(400).json({ message: "User id is required" });
-      return;
-    }
-
-    const skills = await getSkillsByUserId(userId);
+    const skills = await getSkillsByUserId(getRequiredParam(req, "id"));
 
     res.status(200).json({ skills });
   } catch (error) {
